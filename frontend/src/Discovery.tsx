@@ -8,7 +8,23 @@ import {
   type VersionDetail,
 } from './echoApi.ts'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Chip, Spinner, btn, btnPrimary, input, muted, panel, useLoad } from './ui.tsx'
+import { Check, Lightbulb, Network as NetworkIcon, Compass, ThumbsDown, ThumbsUp, X } from 'lucide-react'
+import {
+  Banner,
+  Button,
+  Card,
+  Chip,
+  EmptyState,
+  Loading,
+  OutcomeBadge,
+  Spinner,
+  citeBtn,
+  eyebrow,
+  input,
+  mono,
+  muted,
+  useLoad,
+} from './ui.tsx'
 
 type Open = (e: Excerpt) => void
 
@@ -21,12 +37,6 @@ const toExcerpt = (s: DiscoverySource): Excerpt => ({
   text: s.text,
 })
 
-const OUTCOME: Record<string, string> = {
-  failed: 'bg-red-100 text-red-900 dark:bg-red-950 dark:text-red-200',
-  worked: 'bg-emerald-100 text-emerald-900 dark:bg-emerald-950 dark:text-emerald-200',
-  partial: 'bg-amber-100 text-amber-900 dark:bg-amber-950 dark:text-amber-200',
-  unclear: 'bg-slate-200 text-slate-800 dark:bg-slate-700 dark:text-slate-100',
-}
 const RELATION: Record<string, string> = {
   same_kind_of_problem: 'Same kind of problem',
   same_decision_or_proposal: 'Same decision or proposal',
@@ -44,7 +54,7 @@ function Cites({ ids, sources, onOpen }: { ids: string[]; sources: DiscoverySour
             type="button"
             onClick={() => onOpen(toExcerpt(s))}
             aria-label={`Open source ${id}: ${s.title}`}
-            className="rounded bg-indigo-100 px-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:bg-indigo-950 dark:text-indigo-200 dark:hover:bg-indigo-900"
+            className={citeBtn}
           >
             {id}
           </button>
@@ -61,7 +71,7 @@ function Cites({ ids, sources, onOpen }: { ids: string[]; sources: DiscoverySour
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
-      <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{title}</h4>
+      <h4 className={eyebrow}>{title}</h4>
       <div className="mt-1 text-sm leading-relaxed">{children}</div>
     </div>
   )
@@ -87,15 +97,15 @@ function ReviewControl({ id }: { id: string }) {
       setBusy(false)
     }
   }
-  if (queued) return <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300" role="status">Queued for review</p>
+  if (queued) return <Chip tone="success" icon={Check}>Queued for review</Chip>
   return (
     <div className="w-full space-y-2" role="group" aria-label="Review this card">
-      <div className="flex items-center gap-2">
-        <span className="font-medium">Review:</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium">Review this card:</span>
         {(['correct', 'incorrect'] as const).map((v) => (
-          <button key={v} type="button" className={btn} aria-pressed={open === v} onClick={() => setOpen(v)}>
+          <Button key={v} size="sm" className="aria-pressed:border-primary aria-pressed:bg-info-bg aria-pressed:text-info-fg" aria-pressed={open === v} onClick={() => setOpen(v)}>
             {v === 'correct' ? 'Correct' : 'Incorrect'}
-          </button>
+          </Button>
         ))}
       </div>
       {open && (
@@ -114,39 +124,47 @@ function ReviewControl({ id }: { id: string }) {
             <span className="mb-1 block font-medium">Reason (optional)</span>
             <input className={input} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
           </label>
-          <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>
+          <Button variant="primary" loading={busy} onClick={submit}>
             Submit review
-          </button>
+          </Button>
         </div>
       )}
-      {err && <p className="text-sm text-red-700 dark:text-red-300">{err}</p>}
+      {err && <p className="text-sm text-danger-fg">{err}</p>}
     </div>
   )
+}
+
+/** "Apr 2026" from an ISO date; falls back to the raw string. */
+const monthYear = (d: string | null) => {
+  const t = d ? new Date(`${d.slice(0, 10)}T00:00:00`) : null
+  return t && !Number.isNaN(t.getTime()) ? t.toLocaleDateString('en-US', { month: 'short', year: 'numeric' }) : (d ?? 'undated')
 }
 
 function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Open }) {
   const src = c.sources
   return (
     <div className="mt-4 space-y-4">
-      <div className="grid gap-4 md:grid-cols-2">
-        <Section title={`Now · ${c.new.project}`}>
-          {ins.current_problem.text}
-          <Cites ids={ins.current_problem.ids} sources={src} onOpen={onOpen} />
-        </Section>
-        <Section title={`Then · ${c.old.project}`}>
-          {ins.past_problem.text}
-          <Cites ids={ins.past_problem.ids} sources={src} onOpen={onOpen} />
-        </Section>
+      <div className="grid gap-3 md:grid-cols-2">
+        <div className="rounded-lg border border-line bg-subtle p-3">
+          <Section title={`Now · ${c.new.project}`}>
+            {ins.current_problem.text}
+            <Cites ids={ins.current_problem.ids} sources={src} onOpen={onOpen} />
+          </Section>
+        </div>
+        <div className="rounded-lg border border-line bg-subtle p-3">
+          <Section title={`Then · ${c.old.project}`}>
+            {ins.past_problem.text}
+            <Cites ids={ins.past_problem.ids} sources={src} onOpen={onOpen} />
+          </Section>
+        </div>
       </div>
       {ins.tried.length > 0 && (
         <Section title="What was tried">
-          <ul className="space-y-1.5">
+          <ul className="space-y-2">
             {ins.tried.map((t, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-2">
-                <span className={`rounded-full px-2 py-0.5 text-xs font-semibold ${OUTCOME[t.outcome]}`}>
-                  {t.outcome}
-                </span>
-                <span>
+                <OutcomeBadge outcome={t.outcome} />
+                <span className="min-w-0 flex-1 basis-60">
                   {t.action}
                   <Cites ids={t.ids} sources={src} onOpen={onOpen} />
                 </span>
@@ -159,13 +177,13 @@ function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Ope
         {ins.why_relevant.text}
         <Cites ids={ins.why_relevant.ids} sources={src} onOpen={onOpen} />
       </Section>
-      {ins.differences && <Section title="What may differ">{ins.differences}</Section>}
-      {ins.suggestion && (
-        <div className="rounded-md border border-indigo-200 bg-indigo-50 p-3 text-sm dark:border-indigo-900 dark:bg-indigo-950">
-          <p className="text-xs font-semibold tracking-wide text-indigo-800 uppercase dark:text-indigo-300">
-            Suggested check — investigate, not an instruction
+      {(ins.differences || ins.suggestion) && (
+        <div className="space-y-3 rounded-lg border border-dashed border-line-strong bg-info-bg/50 p-3 text-sm">
+          <p className="flex items-center gap-1.5 text-xs font-semibold tracking-wide text-info-fg uppercase">
+            <Lightbulb size={14} aria-hidden="true" /> Hypotheses to check, not established facts
           </p>
-          <p className="mt-1">{ins.suggestion}</p>
+          {ins.differences && <Section title="What may differ">{ins.differences}</Section>}
+          {ins.suggestion && <Section title="Suggested check — investigate, not an instruction">{ins.suggestion}</Section>}
         </div>
       )}
     </div>
@@ -174,18 +192,20 @@ function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Ope
 
 function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
   return (
-    <div className="mt-3 space-y-3">
+    <div className="mt-4 space-y-3">
       {c.signals.matched.length > 0 && (
         <Section title="Matched passages">
           <ul className="space-y-2">
             {c.signals.matched.map((m, i) => (
               <li key={i} className="grid gap-2 md:grid-cols-2">
-                <blockquote className="border-l-2 border-slate-300 pl-3 dark:border-slate-600">
+                <blockquote className="border-l-2 border-line-strong pl-3">
                   <span className={`text-xs ${muted}`}>New: </span>
                   {m.new_sentence}
                 </blockquote>
-                <blockquote className="border-l-2 border-slate-300 pl-3 dark:border-slate-600">
-                  <span className={`text-xs ${muted}`}>Older ({Math.round(m.similarity * 100)}% similar): </span>
+                <blockquote className="border-l-2 border-line-strong pl-3">
+                  <span className={`text-xs ${muted}`}>
+                    Older (<span className="font-mono">{Math.round(m.similarity * 100)}%</span> similar):{' '}
+                  </span>
                   {m.old_sentence}
                 </blockquote>
               </li>
@@ -194,21 +214,23 @@ function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
         </Section>
       )}
       {!c.insight && (
-        <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
-          <strong>Possible match only — not verified by AI.</strong>{' '}
-          {c.signals.mode?.startsWith('lexical')
-            ? 'Found by shared words, which can point at the wrong record. Read both excerpts before relying on it.'
-            : 'The AI explanation is unavailable; check the excerpts yourself.'}
-        </p>
+        <div role="note">
+          <Banner tone="warn">
+            <strong>Possible match only — not verified by AI.</strong>{' '}
+            {c.signals.mode?.startsWith('lexical')
+              ? 'Found by shared words, which can point at the wrong record. Read both excerpts before relying on it.'
+              : 'The AI explanation is unavailable; check the excerpts yourself.'}
+          </Banner>
+        </div>
       )}
       {!c.insight && (
         <Section title="Retrieved excerpts">
           <ul className="flex flex-wrap gap-2">
             {c.sources.map((s) => (
               <li key={s.label}>
-                <button type="button" className={btn} onClick={() => onOpen(toExcerpt(s))}>
+                <Button size="sm" onClick={() => onOpen(toExcerpt(s))}>
                   {s.label} · {s.title} · {s.loc}
-                </button>
+                </Button>
               </li>
             ))}
           </ul>
@@ -217,6 +239,12 @@ function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
     </div>
   )
 }
+
+const FB: [string, 'useful' | 'not_useful' | 'dismissed', typeof Check][] = [
+  ['Useful', 'useful', ThumbsUp],
+  ['Not useful', 'not_useful', ThumbsDown],
+  ['Dismiss', 'dismissed', X],
+]
 
 export function DiscoveryCard({
   card,
@@ -252,85 +280,75 @@ export function DiscoveryCard({
       setBusy(false)
     }
   }
-  const FB: [string, 'useful' | 'not_useful' | 'dismissed'][] = [
-    ['Useful', 'useful'],
-    ['Not useful', 'not_useful'],
-    ['Dismiss', 'dismissed'],
-  ]
 
   return (
-    <article
-      className={`${panel} ${suppressed ? 'border-dashed opacity-75' : ''}`}
-      aria-label={ins?.headline ?? `Related record from ${card.old.project}`}
-    >
-      {suppressed && (
-        <p className="mb-2 text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">
-          Suppressed — not shown to users · {card.status === 'rejected' ? card.mode : 'dismissed by a user'}
-        </p>
-      )}
-      <h3 className="text-base font-semibold">{ins?.headline || `Related record from ${card.old.project}`}</h3>
-      <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
-        <Chip>
-          {card.old.project} · {card.old.occurred_at ?? 'undated'}
-          {card.gap_days !== undefined ? ` · ${card.gap_days} days earlier` : ''}
-        </Chip>
-        {ins && <Chip className="!bg-indigo-100 !text-indigo-900">{RELATION[ins.relation] ?? ins.relation}</Chip>}
-        {card.stale && (
-          <Chip className="!bg-amber-100 !text-amber-900">
-            Stale: the older record has a newer version since this card was made
-          </Chip>
+    <Card as="div" className={suppressed ? 'border-dashed opacity-80' : ''}>
+      <article aria-label={ins?.headline ?? `Related record from ${card.old.project}`}>
+        {suppressed && (
+          <p className={`mb-2 ${eyebrow}`}>
+            Suppressed — not shown to users · {card.status === 'rejected' ? card.mode : 'dismissed by a user'}
+          </p>
         )}
-      </div>
-      {card.signals.graph_rescued ? (
-        <p className="mt-2 rounded-md border border-violet-300 bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-100">
-          <span className="font-semibold">Found via knowledge graph</span>
-          {card.signals.graph_entities?.length ? ` · shared entities: ${card.signals.graph_entities.join(', ')}` : ''}
-          {thr?.cosine_with_graph !== undefined &&
-            ` · score ${card.score.toFixed(2)} ≥ graph threshold ${thr.cosine_with_graph.toFixed(2)}`}
-        </p>
-      ) : (
-        card.signals.graph_rank != null && (
-          <p className={`mt-2 text-xs ${muted}`}>also ranked #{card.signals.graph_rank} by the knowledge graph</p>
-        )
-      )}
-      {(card.signals.memory_recalled || card.signals.policy) && (
-        <div className="mt-2 flex flex-wrap gap-2 text-xs">
-          {card.signals.memory_recalled && <Chip className="!bg-violet-100 !text-violet-900">Recalled via compiled memory</Chip>}
-          {card.signals.policy && <Chip>Judge policy: {card.signals.policy.id}</Chip>}
+        <h3 className="text-lg leading-snug font-semibold">{ins?.headline || `Related record from ${card.old.project}`}</h3>
+        <div className="mt-2 flex flex-wrap items-center gap-2">
+          <p className={`text-sm ${muted}`}>
+            <span className="font-medium text-fg">{card.old.project}</span> · {monthYear(card.old.occurred_at)}
+            {card.gap_days !== undefined ? ` · ${card.gap_days} days earlier` : ''}
+          </p>
+          {ins && <Chip tone="info">{RELATION[ins.relation] ?? ins.relation}</Chip>}
+          {card.stale && <Chip tone="warning">Stale: the older record has a newer version since this card was made</Chip>}
+          {card.signals.memory_recalled && <Chip tone="info">Recalled via compiled memory</Chip>}
         </div>
-      )}
-      {ins && <Explained ins={ins} c={card} onOpen={onOpen} />}
-      <Evidence c={card} onOpen={onOpen} />
-      <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs dark:border-slate-800 ${muted}`}>
-        <p>
-          {card.mode} · score {card.score.toFixed(2)}
-          {threshold !== undefined && ` ${card.score >= threshold ? '≥' : '<'} threshold ${threshold.toFixed(2)}`}
-          {card.signals.mode ? ` · ${card.signals.mode}` : ''}
-        </p>
+        {card.signals.graph_rescued ? (
+          <div className="mt-3">
+            <Banner tone="info">
+              <span className="inline-flex items-center gap-1 font-semibold">
+                <NetworkIcon size={14} aria-hidden="true" /> Found via knowledge graph
+              </span>
+              {card.signals.graph_entities?.length ? ` · shared entities: ${card.signals.graph_entities.join(', ')}` : ''}
+              {thr?.cosine_with_graph !== undefined &&
+                ` · score ${card.score.toFixed(2)} ≥ graph threshold ${thr.cosine_with_graph.toFixed(2)}`}
+            </Banner>
+          </div>
+        ) : (
+          card.signals.graph_rank != null && (
+            <p className={`mt-2 text-xs ${muted}`}>also ranked #{card.signals.graph_rank} by the knowledge graph</p>
+          )
+        )}
+        {ins && <Explained ins={ins} c={card} onOpen={onOpen} />}
+        <Evidence c={card} onOpen={onOpen} />
+        <div className={`mt-5 flex flex-wrap items-center justify-between gap-2 border-t border-line pt-3 ${muted}`}>
+          <p className={`${mono} text-xs`}>
+            {card.mode} · score {card.score.toFixed(2)}
+            {threshold !== undefined && ` ${card.score >= threshold ? '≥' : '<'} threshold ${threshold.toFixed(2)}`}
+            {card.signals.mode ? ` · ${card.signals.mode}` : ''}
+            {card.signals.policy ? ` · judge policy ${card.signals.policy.id}` : ''}
+          </p>
+          {admin && !suppressed && (
+            <div className="flex flex-wrap gap-2" role="group" aria-label="Feedback">
+              {FB.map(([label, value, Icon]) => (
+                <Button
+                  key={value}
+                  size="sm"
+                  className="aria-pressed:border-primary aria-pressed:bg-info-bg aria-pressed:text-info-fg"
+                  aria-pressed={fb === value}
+                  disabled={busy}
+                  onClick={() => send(value)}
+                >
+                  <Icon size={14} aria-hidden="true" /> {label}
+                </Button>
+              ))}
+            </div>
+          )}
+        </div>
+        {err && <p className="mt-2 text-sm text-danger-fg">{err}</p>}
         {admin && !suppressed && (
-          <div className="flex gap-2" role="group" aria-label="Feedback">
-            {FB.map(([label, value]) => (
-              <button
-                key={value}
-                type="button"
-                className={btn}
-                aria-pressed={fb === value}
-                disabled={busy}
-                onClick={() => send(value)}
-              >
-                {label}
-              </button>
-            ))}
+          <div className={`mt-3 text-xs ${muted}`}>
+            <ReviewControl id={card.id} />
           </div>
         )}
-      </div>
-      {err && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{err}</p>}
-      {admin && !suppressed && (
-        <div className={`mt-3 text-xs ${muted}`}>
-          <ReviewControl id={card.id} />
-        </div>
-      )}
-    </article>
+      </article>
+    </Card>
   )
 }
 
@@ -354,32 +372,25 @@ export function DiscoveryPanel({
   const sup = (data ?? []).filter(isSup)
 
   return (
-    <section className="space-y-4" aria-busy={loading}>
-      <label className="flex items-center gap-2 text-sm">
+    <section className="space-y-4" aria-busy={loading} aria-label="Discoveries">
+      <label className="flex min-h-11 w-fit items-center gap-2 text-sm">
         <input
           type="checkbox"
           checked={hidden}
           onChange={(e) => setHidden(e.target.checked)}
-          className="h-4 w-4 accent-indigo-700"
+          className="h-4 w-4 accent-primary"
         />
         Show suppressed candidates
         <span className={`text-xs ${muted}`}>(what Echo judged too weak or unrelated to show)</span>
       </label>
-      {error && <Alert tone="error">{error}</Alert>}
+      {error && <Banner tone="error">{error}</Banner>}
       <div aria-live="polite">
-        {loading && !data && (
-          <p className={`flex items-center gap-2 text-sm ${muted}`}>
-            <Spinner /> Loading discoveries…
-          </p>
-        )}
+        {loading && !data && <Loading label="Loading discoveries…" />}
         {data && shown.length === 0 && (
-          <div className={`${panel} text-sm`}>
-            <p className="font-medium">No rediscovered knowledge yet.</p>
-            <p className={`mt-1 ${muted}`}>
-              Echo scans older projects whenever new knowledge is added. “No sufficiently supported connection” is a
-              valid outcome: Echo stays silent rather than guess.
-            </p>
-          </div>
+          <EmptyState icon={Compass} title="No rediscovered knowledge yet.">
+            Echo scans older projects whenever new knowledge is added. “No sufficiently supported connection” is a valid
+            outcome: Echo stays silent rather than guess.
+          </EmptyState>
         )}
       </div>
       {shown.map((d) => (
@@ -395,6 +406,27 @@ export function DiscoveryPanel({
       )}
       {hidden && data && sup.length === 0 && <p className={`text-sm ${muted}`}>No suppressed candidates.</p>}
     </section>
+  )
+}
+
+const STEPS = ['Saved', 'Indexing', 'Scanning older projects', 'Done'] as const
+
+/** Saved → Indexing → Scanning → Done, with a progress line. `at` is the active step index (STEPS.length = all done). */
+function Stepper({ at }: { at: number }) {
+  return (
+    <div>
+      <div className="h-1 overflow-hidden rounded-full bg-subtle" aria-hidden="true">
+        <div className="h-full rounded-full bg-linear-to-r from-secondary-strong to-primary transition-[width] duration-300 ease-out" style={{ width: `${(Math.min(at, STEPS.length - 1) / (STEPS.length - 1)) * 100}%` }} />
+      </div>
+      <ol className="mt-2 grid grid-cols-2 gap-1 text-xs sm:grid-cols-4">
+        {STEPS.map((label, i) => (
+          <li key={label} aria-current={i === at ? 'step' : undefined} className={`flex items-center gap-1.5 ${i <= at ? 'font-semibold text-fg' : muted}`}>
+            {i < at || at >= STEPS.length - 1 ? <Check size={14} aria-hidden="true" className="text-success-fg" /> : i === at ? <Spinner /> : <span className="h-3.5 w-3.5 rounded-full border border-line-strong" aria-hidden="true" />}
+            {label}
+          </li>
+        ))}
+      </ol>
+    </div>
   )
 }
 
@@ -447,22 +479,24 @@ export function ScanProgress({
   }, [vid])
 
   const st = v?.discovery_status
+  const working = !err && (!v || st === 'pending' || st === 'running')
   return (
     <div className="space-y-3" aria-live="polite">
-      {err && <Alert tone="warn">{err}</Alert>}
-      {!err && (!v || st === 'pending' || st === 'running') && (
-        <p className="flex items-center gap-2 text-sm">
-          <Spinner />
-          {v?.embed_status === 'pending'
-            ? 'Indexing the new text…'
-            : 'Scanning older projects for related knowledge…'}
-        </p>
+      {err && <Banner tone="warn">{err}</Banner>}
+      {working && (
+        <div className="space-y-2">
+          <Stepper at={v?.embed_status === 'pending' ? 1 : v ? 2 : 0} />
+          <p className={`text-sm ${muted}`}>
+            {v?.embed_status === 'pending' ? 'Indexing the new text…' : 'Scanning older projects for related knowledge…'}
+          </p>
+        </div>
       )}
       {st === 'skipped' && <p className={`text-sm ${muted}`}>Saved. Discovery was not run for this version.</p>}
-      {st === 'failed' && <Alert tone="error">{v?.discovery_note ?? 'Discovery failed.'}</Alert>}
+      {st === 'failed' && <Banner tone="error">{v?.discovery_note ?? 'Discovery failed.'}</Banner>}
       {st === 'done' && (
         <>
-          <Alert tone={v!.discoveries.length ? 'ok' : 'neutral'}>{v!.discovery_note}</Alert>
+          <Stepper at={STEPS.length} />
+          <Banner tone={v!.discoveries.length ? 'ok' : 'neutral'}>{v!.discovery_note}</Banner>
           {v!.discoveries.map((d) => (
             <DiscoveryCard key={d.id} card={d} admin={admin} onOpen={onOpen} />
           ))}

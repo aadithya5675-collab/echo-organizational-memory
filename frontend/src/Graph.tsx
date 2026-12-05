@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { api, type GraphEdge, type GraphNode, type Status } from './echoApi.ts'
 import type { Excerpt } from './SourceDrawer.tsx'
 import { SourceLinks } from './SourceLinks.tsx'
-import { Alert, Chip, Field, Spinner, input, muted, panel, useLoad } from './ui.tsx'
+import { Banner, Card, Chip, Field, Loading, PageIntro, Spinner, eyebrow, input, muted, useLoad } from './ui.tsx'
 
 const W = 760
 const H = 520
@@ -109,35 +109,26 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
 
   return (
     <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold">Knowledge graph</h2>
-        <p className={`text-sm ${muted}`}>
-          Entities and relations extracted by AI from the documents. Click an entity to see where it comes from.
-        </p>
-      </div>
-      {error && <Alert tone="error">{error}</Alert>}
+      <PageIntro>Entities and relations extracted by AI from the documents. Click an entity to see where it comes from.</PageIntro>
+      {error && <Banner tone="error">{error}</Banner>}
       {data && !data.enabled && (
-        <Alert tone="neutral">
+        <Banner tone="neutral">
           Knowledge graph is off on this deployment (local AI only){data.reason ? ` — ${data.reason}` : ''}
-        </Alert>
+        </Banner>
       )}
       {empty && (
-        <Alert tone="info">
+        <Banner tone="info">
           <span aria-live="polite" className="flex items-center gap-2">
             <Spinner /> Building the knowledge graph in the background ({g?.indexed_versions ?? 0} of {status?.versions ?? '?'}{' '}
             versions indexed). This page refreshes every 10 seconds.
           </span>
           {g?.last_error && <span className="mt-1 block text-xs">Last error: {g.last_error}</span>}
-        </Alert>
+        </Banner>
       )}
-      {loading && !data && (
-        <p className={`flex items-center gap-2 text-sm ${muted}`}>
-          <Spinner /> Loading graph…
-        </p>
-      )}
+      {loading && !data && <Loading label="Loading graph…" />}
       {nodes.length > 0 && (
         <>
-          <div className={`${panel} grid gap-3 sm:grid-cols-2`}>
+          <Card as="div" className="grid gap-3 sm:grid-cols-2">
             <Field label="Project">
               <select className={input} value={project} onChange={(e) => (setProject(e.target.value), setSel(null))}>
                 <option value="">All projects</option>
@@ -149,9 +140,9 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
             <Field label="Find entity">
               <input className={input} value={q} onChange={(e) => setQ(e.target.value)} placeholder="Filter by name" />
             </Field>
-          </div>
+          </Card>
           <div className="grid gap-4 lg:grid-cols-[1fr_20rem]">
-            <div className={`${panel} !p-2`}>
+            <Card as="div" className="!p-2">
               <svg viewBox={`0 0 ${W} ${H}`} className="h-auto w-full" role="group" aria-label={`Knowledge graph, ${nodes.length} entities`}>
                 {(data?.edges ?? []).map((e, i) => {
                   const a = pos.get(e.source)
@@ -165,7 +156,7 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                       y1={a.y}
                       x2={b.x}
                       y2={b.y}
-                      className={on ? 'stroke-indigo-600 dark:stroke-indigo-300' : 'stroke-slate-300 dark:stroke-slate-700'}
+                      className={on ? 'stroke-primary' : 'stroke-line-strong'}
                       strokeWidth={on ? 2 : 1}
                     />
                   )
@@ -183,7 +174,7 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                       role="button"
                       aria-label={`${n.id}${n.type ? `, ${n.type}` : ''}, ${n.degree} connections`}
                       aria-pressed={sel === n.id}
-                      className="cursor-pointer focus-visible:outline-2 focus-visible:outline-indigo-600"
+                      className="cursor-pointer"
                       onClick={() => setSel(n.id)}
                       onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && (e.preventDefault(), setSel(n.id))}
                       onMouseEnter={() => setHover(n.id)}
@@ -191,9 +182,9 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                       onFocus={() => setHover(n.id)}
                       onBlur={() => setHover(null)}
                     >
-                      <circle r={r} fill={colorOf(n.projects[0])} className={sel === n.id ? 'stroke-slate-900 dark:stroke-white' : 'stroke-white dark:stroke-slate-900'} strokeWidth={sel === n.id ? 3 : 1.5} />
+                      <circle r={r} fill={colorOf(n.projects[0])} className={sel === n.id ? 'stroke-fg' : 'stroke-surface'} strokeWidth={sel === n.id ? 3 : 1.5} />
                       {(needle ? !dim : n.degree >= maxDeg / 3 || hover === n.id) && (
-                        <text y={-r - 3} textAnchor="middle" fontSize="10" className="pointer-events-none fill-slate-800 dark:fill-slate-100">
+                        <text y={-r - 3} textAnchor="middle" fontSize="10" className="pointer-events-none fill-fg">
                           {n.id.slice(0, 28)}
                         </text>
                       )}
@@ -211,8 +202,8 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                   </li>
                 ))}
               </ul>
-            </div>
-            <aside className={`${panel} text-sm`} aria-label="Entity details" aria-live="polite">
+            </Card>
+            <aside className="rounded-xl border border-line bg-surface p-4 text-sm shadow-sm" aria-label="Entity details" aria-live="polite">
               {!selected && <p className={muted}>Select an entity to see its description, relations and sources.</p>}
               {selected && (
                 <div className="space-y-3">
@@ -227,7 +218,7 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                     ))}
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold tracking-wide uppercase text-slate-500 dark:text-slate-400">Relations ({touching.length})</h4>
+                    <h4 className={eyebrow}>Relations ({touching.length})</h4>
                     <ul className="mt-1 space-y-1">
                       {touching.map((e, i) => (
                         <li key={i}>
@@ -238,7 +229,7 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
                     </ul>
                   </div>
                   <div>
-                    <h4 className="text-xs font-semibold tracking-wide uppercase text-slate-500 dark:text-slate-400">Sources</h4>
+                    <h4 className={eyebrow}>Sources</h4>
                     <SourceLinks ids={selected.versions.slice(0, 10)} onOpen={onOpen} />
                   </div>
                 </div>

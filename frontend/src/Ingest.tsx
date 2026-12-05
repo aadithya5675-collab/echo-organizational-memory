@@ -2,7 +2,8 @@ import { useId, useState, type DragEvent, type FormEvent } from 'react'
 import { api, errorMessage, type IngestResult, type Status } from './echoApi.ts'
 import { ScanProgress } from './Discovery.tsx'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Field, Spinner, btn, btnPrimary, input, muted, todayLocal } from './ui.tsx'
+import { FileUp, ScanSearch, Upload } from 'lucide-react'
+import { Banner, Button, Field, buttonClass, focusRing, input, muted, todayLocal } from './ui.tsx'
 
 interface Common {
   status: Status | undefined
@@ -89,11 +90,11 @@ function Results({ results, c }: { results: IngestResult[]; c: Common }) {
   return (
     <ul className="space-y-3" aria-live="polite">
       {results.map((r, i) => (
-        <li key={i} className="rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+        <li key={i} className="rounded-lg border border-line bg-subtle/60 p-3 text-sm">
           {r.ok === false ? (
-            <p className="text-red-700 dark:text-red-300">
+            <Banner tone="error">
               <strong>{r.file}</strong>: {r.error}
-            </p>
+            </Banner>
           ) : (
             <>
               <p>
@@ -147,7 +148,7 @@ export function PasteForm(c: Common & { defaultKind?: string }) {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      {c.heading && <h3 className="text-base font-semibold">{c.heading}</h3>}
+      {c.heading && <h3 className="text-lg font-semibold">{c.heading}</h3>}
       <MetaFields
         meta={meta}
         set={setMeta}
@@ -165,13 +166,13 @@ export function PasteForm(c: Common & { defaultKind?: string }) {
           maxLength={100_000}
         />
       </Field>
-      <div className="flex items-center gap-3">
-        <button type="submit" className={btnPrimary} disabled={busy || !c.admin}>
-          {busy && <Spinner />} Save and scan history
-        </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" loading={busy} disabled={!c.admin}>
+          {!busy && <ScanSearch size={16} aria-hidden="true" />} Save and scan history
+        </Button>
         {!c.admin && <span className={`text-sm ${muted}`}>Read-only account.</span>}
       </div>
-      {err && <Alert tone="error">{err}</Alert>}
+      {err && <Banner tone="error">{err}</Banner>}
       {results.length > 0 && <Results results={results} c={c} />}
     </form>
   )
@@ -238,7 +239,7 @@ export function UploadForm(c: Common) {
 
   return (
     <form onSubmit={submit} className="space-y-3">
-      {c.heading && <h3 className="text-base font-semibold">{c.heading}</h3>}
+      {c.heading && <h3 className="text-lg font-semibold">{c.heading}</h3>}
       <div
         onDragOver={(e) => {
           e.preventDefault()
@@ -246,12 +247,13 @@ export function UploadForm(c: Common) {
         }}
         onDragLeave={() => setDrag(false)}
         onDrop={onDrop}
-        className={`rounded-lg border-2 border-dashed p-6 text-center text-sm ${drag ? 'border-indigo-500 bg-indigo-50 dark:bg-indigo-950' : 'border-slate-300 dark:border-slate-700'}`}
+        className={`rounded-xl border-2 border-dashed p-6 text-center text-sm transition-colors duration-150 ${drag ? 'border-primary bg-info-bg' : 'border-line-strong bg-subtle/50'}`}
       >
+        <FileUp size={24} aria-hidden="true" className="mx-auto mb-1 text-muted" />
         <p>Drag files here, or</p>
         <label
           htmlFor={pickId}
-          className={`${btn} mt-2 cursor-pointer has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-indigo-600`}
+          className={`${buttonClass()} mt-2 cursor-pointer has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-primary/60 has-[:focus-visible]:ring-offset-2 has-[:focus-visible]:ring-offset-background`}
         >
           Choose files
           <input
@@ -280,7 +282,7 @@ export function UploadForm(c: Common) {
               </span>
               <button
                 type="button"
-                className="text-xs text-red-700 underline dark:text-red-300"
+                className={`min-h-11 cursor-pointer rounded px-2 text-xs text-danger-fg underline lg:min-h-0 ${focusRing}`}
                 onClick={() => setFiles(files.filter((x) => x !== f))}
                 aria-label={`Remove ${f.name}`}
               >
@@ -291,13 +293,13 @@ export function UploadForm(c: Common) {
         </ul>
       )}
       {problems.length > 0 && (
-        <Alert tone="error">
+        <Banner tone="error">
           <ul>
             {problems.map((p) => (
               <li key={p}>{p}</li>
             ))}
           </ul>
-        </Alert>
+        </Banner>
       )}
       <MetaFields
         meta={meta}
@@ -307,13 +309,13 @@ export function UploadForm(c: Common) {
         titleLabel={files.length > 1 ? 'Title (ignored for several files: names are used)' : 'Title (optional, defaults to the file name)'}
         titleRequired={false}
       />
-      <div className="flex items-center gap-3">
-        <button type="submit" className={btnPrimary} disabled={busy || !c.admin || !meta.project.trim()}>
-          {busy && <Spinner />} Upload
-        </button>
+      <div className="flex flex-wrap items-center gap-3">
+        <Button type="submit" variant="primary" loading={busy} disabled={!c.admin || !meta.project.trim()}>
+          {!busy && <Upload size={16} aria-hidden="true" />} Upload
+        </Button>
         {!c.admin && <span className={`text-sm ${muted}`}>Read-only account.</span>}
       </div>
-      {err && <Alert tone="error">{err}</Alert>}
+      {err && <Banner tone="error">{err}</Banner>}
       {results.length > 0 && <Results results={results} c={c} />}
     </form>
   )

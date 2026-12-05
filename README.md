@@ -15,7 +15,7 @@ TRIVORA 2026 · Project Echo · AI-powered organizational memory
 ![LightRAG](https://img.shields.io/badge/LightRAG-knowledge%20graph-orange)
 ![Graphiti](https://img.shields.io/badge/Graphiti-temporal%20facts-blue)
 
-<img src="docs/screens/discovery-card.jpg" alt="An Echo experience card: a new Nova incident note matched to the Horizon release 4.2 retrospective from 232 days earlier, with failed attempts, the fix that worked, what may differ and a suggested check" width="820">
+<img src="docs/screens/discover.png" alt="Echo Discover: a new Nova incident note matched to the Horizon release 4.2 retrospective from 232 days earlier, with failed attempts, the fix that worked, hypotheses to check and the matched passages" width="860">
 
 <sub>A real card, generated live by the local model when the Nova incident note was pasted (synthetic data).</sub>
 

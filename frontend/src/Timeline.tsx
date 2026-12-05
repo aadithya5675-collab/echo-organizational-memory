@@ -2,22 +2,23 @@ import { useState } from 'react'
 import { api, errorMessage, type Status, type TimelineEntry } from './echoApi.ts'
 import { Changes } from './Changes.tsx'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Chip, Field, Spinner, input, linkBtn, muted, panel, projectDot, useLoad } from './ui.tsx'
+import { History } from 'lucide-react'
+import { Banner, Card, Chip, EmptyState, Field, Loading, PageIntro, focusRing, input, linkBtn, muted, projectDot, useLoad } from './ui.tsx'
 
 function Entry({ e, onOpenChunk, onOpen }: { e: TimelineEntry; onOpenChunk: (cid: string) => void; onOpen: (x: Excerpt) => void }) {
   const [diff, setDiff] = useState(false)
   const old = e.status === 'superseded'
   return (
     <li className="relative pl-6">
-      <span className={`absolute top-1.5 left-0 h-3 w-3 rounded-full ${projectDot(e.project)}`} aria-hidden="true" />
-      <div className={`${panel} ${old ? 'opacity-80' : ''}`}>
+      <span className={`absolute top-4 left-0 h-3 w-3 rounded-full ring-4 ring-background ${projectDot(e.project)}`} aria-hidden="true" />
+      <Card as="div" className={old ? 'opacity-80' : ''}>
         <div className="flex flex-wrap items-center gap-2 text-xs">
-          <Chip>{e.occurred_at ?? 'undated'}</Chip>
+          <Chip className="font-mono">{e.occurred_at ?? 'undated'}</Chip>
           <Chip>{e.kind}</Chip>
           <Chip>{e.project}</Chip>
-          <Chip>v{e.n}</Chip>
+          <Chip className="font-mono">v{e.n}</Chip>
           {old && (
-            <Chip className="!bg-amber-100 !text-amber-900">
+            <Chip tone="warning">
               superseded{e.valid_until ? ` on ${e.valid_until}` : ''}
             </Chip>
           )}
@@ -41,13 +42,13 @@ function Entry({ e, onOpenChunk, onOpen }: { e: TimelineEntry; onOpenChunk: (cid
             <ul className="mt-1 space-y-1.5">
               {e.items.map((it, i) => (
                 <li key={i} className="text-sm">
-                  <Chip className={it.kind === 'decision' ? '!bg-indigo-100 !text-indigo-900' : '!bg-emerald-100 !text-emerald-900'}>
+                  <Chip tone={it.kind === 'decision' ? 'info' : 'success'}>
                     {it.kind}
                   </Chip>{' '}
                   <button
                     type="button"
                     onClick={() => onOpenChunk(it.chunk_id)}
-                    className="text-left hover:underline focus-visible:outline-2 focus-visible:outline-indigo-600"
+                    className={`min-h-11 cursor-pointer rounded text-left hover:underline lg:min-h-0 ${focusRing}`}
                   >
                     “{it.quote}” <span className={`text-xs ${muted}`}>· {it.loc}</span>
                   </button>
@@ -56,7 +57,7 @@ function Entry({ e, onOpenChunk, onOpen }: { e: TimelineEntry; onOpenChunk: (cid
             </ul>
           </div>
         )}
-      </div>
+      </Card>
     </li>
   )
 }
@@ -93,12 +94,9 @@ export default function Timeline({ status, onOpen }: { status: Status | undefine
     : [['All projects', data ?? []] as const]
 
   return (
-    <div className="space-y-4">
-      <div>
-        <h2 className="text-xl font-semibold">Memory timeline</h2>
-        <p className={`text-sm ${muted}`}>Every version, current and superseded, ordered by event date.</p>
-      </div>
-      <div className={`${panel} grid gap-3 sm:grid-cols-2`}>
+    <div className="space-y-5">
+      <PageIntro>Every version, current and superseded, ordered by event date.</PageIntro>
+      <Card aria-label="Timeline filters" className="grid gap-3 sm:grid-cols-2">
         <Field label="Project">
           <select className={input} value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">All projects</option>
@@ -113,15 +111,11 @@ export default function Timeline({ status, onOpen }: { status: Status | undefine
             <option value="m">Merged chronologically</option>
           </select>
         </Field>
-      </div>
-      {(error || err) && <Alert tone="error">{error || err}</Alert>}
+      </Card>
+      {(error || err) && <Banner tone="error">{error || err}</Banner>}
       <div aria-live="polite" aria-busy={loading}>
-        {loading && !data && (
-          <p className="flex items-center gap-2 text-sm">
-            <Spinner /> Loading timeline…
-          </p>
-        )}
-        {data?.length === 0 && <p className={`text-sm ${muted}`}>Nothing in the library yet.</p>}
+        {loading && !data && <Loading label="Loading timeline…" />}
+        {data?.length === 0 && <EmptyState icon={History} title="Nothing in the library yet.">Add a document in the Library or paste new activity on Discover.</EmptyState>}
       </div>
       {groups.map(([name, entries]) => (
         <section key={name} aria-label={name}>
@@ -130,7 +124,7 @@ export default function Timeline({ status, onOpen }: { status: Status | undefine
               <span className={`h-3 w-3 rounded-full ${projectDot(name)}`} aria-hidden="true" /> {name}
             </h3>
           )}
-          <ol className="relative space-y-3 border-l-2 border-slate-200 pl-3 dark:border-slate-800">
+          <ol className="relative ml-1.5 space-y-3 border-l-2 border-line pl-3">
             {entries.map((e) => <Entry key={e.id} e={e} onOpenChunk={openChunk} onOpen={onOpen} />)}
           </ol>
         </section>

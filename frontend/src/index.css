@@ -1,5 +1,101 @@
 @import "tailwindcss";
+@import "@fontsource-variable/plus-jakarta-sans";
+@import "@fontsource/fira-code/400.css";
+@import "@fontsource/fira-code/500.css";
 
-:root {
-  color-scheme: light dark;
+/* Semantic tokens, defined once. The dark set below overrides the same variables. */
+@theme static {
+  --font-sans: "Plus Jakarta Sans Variable", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "Fira Code", ui-monospace, "Cascadia Mono", monospace;
+
+  --color-background: #f6f7fb;
+  --color-surface: #ffffff;
+  --color-subtle: #f1f3f9;
+  --color-line: #e2e6f0;
+  --color-line-strong: #b9c0d3;
+  --color-fg: #0f172a;
+  --color-muted: #4b5568;
+
+  --color-primary: #7c3aed;
+  --color-primary-strong: #6d28d9;
+  --color-secondary: #6366f1;
+  --color-secondary-strong: #4f46e5;
+  --color-accent: #6d28d9; /* text/link colour on surfaces */
+  --color-on-primary: #ffffff;
+
+  --color-success-bg: #dcfce7;
+  --color-success-fg: #14532d;
+  --color-warning-bg: #fef3c7;
+  --color-warning-fg: #78350f;
+  --color-danger-bg: #fee2e2;
+  --color-danger-fg: #7f1d1d;
+  --color-danger: #b91c1c;
+  --color-info-bg: #e0e7ff;
+  --color-info-fg: #312e81;
+  --color-mark: #fde68a;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --color-background: #0a0e1a;
+    --color-surface: #111827;
+    --color-subtle: #1a2236;
+    --color-line: #263148;
+    --color-line-strong: #46536e;
+    --color-fg: #f1f5f9;
+    --color-muted: #a7b2c7;
+
+    --color-accent: #c4b5fd;
+
+    --color-success-bg: #052e1b;
+    --color-success-fg: #86efac;
+    --color-warning-bg: #3a2a05;
+    --color-warning-fg: #fcd34d;
+    --color-danger-bg: #3b0d0d;
+    --color-danger-fg: #fca5a5;
+    --color-danger: #b91c1c;
+    --color-info-bg: #1e1b4b;
+    --color-info-fg: #c7d2fe;
+    --color-mark: #854d0e;
+  }
+}
+
+@layer base {
+  :root {
+    color-scheme: light dark;
+  }
+  html {
+    scroll-padding-top: 5rem;
+  }
+  body {
+    background: var(--color-background);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    font-size: 1rem;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  /* Fallback for anything without the explicit ring classes (links, SVG nodes, summaries). */
+  :focus-visible {
+    outline: 2px solid color-mix(in oklab, var(--color-primary) 60%, transparent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  summary,
+  select,
+  [role="button"],
+  [role="tab"] {
+    cursor: pointer;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { api, errorMessage, type AskResponse, type AskSource, type Claim, type Status } from './echoApi.ts'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Chip, Field, Spinner, btn, btnPrimary, input, muted, panel } from './ui.tsx'
+import { ChevronDown, MessageSquare, RotateCcw, SendHorizontal } from 'lucide-react'
+import { Banner, Button, Card, Chip, EmptyState, Field, Loading, PageIntro, citeBtn, input, mono, muted } from './ui.tsx'
 
 export const BRIEF_QUESTION =
   'Give a brief of this project: its goals, key decisions with their reasons, failed attempts and lessons, and open questions.'
@@ -21,13 +22,13 @@ const srcExcerpt = (s: AskSource, highlight?: string | null): Excerpt => ({
 
 function SourceBadge({ id, res, claim, onOpen }: { id: string; res: AskResponse; claim?: Claim; onOpen: (e: Excerpt) => void }) {
   const s = res.sources.find((x) => x.id === id)
-  if (!s) return <span className="text-xs">[{id}]</span>
+  if (!s) return <span className="font-mono text-xs">[{id}]</span>
   return (
     <button
       type="button"
       onClick={() => onOpen(srcExcerpt(s, claim?.quote_verified ? claim.support_excerpt : null))}
       aria-label={`Open source ${id}: ${s.title}`}
-      className="rounded bg-indigo-100 px-1.5 text-xs font-semibold text-indigo-900 hover:bg-indigo-200 focus-visible:outline-2 focus-visible:outline-indigo-600 dark:bg-indigo-950 dark:text-indigo-200 dark:hover:bg-indigo-900"
+      className={citeBtn}
     >
       [{id}]
     </button>
@@ -46,13 +47,13 @@ export function AnswerView({
   const searchOnly = res.status === 'search_only' || (!res.generated && res.status !== 'insufficient')
   return (
     <div className="space-y-3">
-      {res.status === 'conflicting' && <Alert tone="warn">Sources disagree or changed over time.</Alert>}
-      {res.status === 'insufficient' && <Alert tone="neutral">Not in the library. Echo will not guess.</Alert>}
-      {searchOnly && <Alert tone="info">Search results only. AI unavailable or answer not established.</Alert>}
+      {res.status === 'conflicting' && <Banner tone="warn">Sources disagree or changed over time.</Banner>}
+      {res.status === 'insufficient' && <Banner tone="neutral">Not in the library. Echo will not guess.</Banner>}
+      {searchOnly && <Banner tone="info">Search results only. AI unavailable or answer not established.</Banner>}
       {res.claims.length > 0 && (
         <ul className="space-y-3">
           {res.claims.map((c, i) => (
-            <li key={i} className="text-sm leading-relaxed">
+            <li key={i} className="rounded-lg border border-line bg-subtle/60 p-3 text-sm leading-relaxed">
               {c.text}{' '}
               <span className="inline-flex flex-wrap gap-1 align-middle">
                 {c.evidence_ids.map((id) => (
@@ -60,7 +61,7 @@ export function AnswerView({
                 ))}
               </span>
               {c.support_excerpt ? (
-                <p className={`mt-1 border-l-2 border-emerald-500 pl-2 text-xs ${muted}`}>Verified quote: “{c.support_excerpt}”</p>
+                <p className={`mt-1.5 border-l-2 border-success-fg pl-2 text-xs ${muted}`}>Verified quote: “{c.support_excerpt}”</p>
               ) : (
                 <p className={`mt-1 text-xs ${muted}`}>No verbatim quote could be verified for this claim.</p>
               )}
@@ -72,16 +73,18 @@ export function AnswerView({
       {res.follow_ups.length > 0 && onFollow && (
         <div className="flex flex-wrap gap-2" aria-label="Suggested follow-up questions" role="group">
           {res.follow_ups.map((f) => (
-            <button key={f} type="button" className={`${btn} !rounded-full !py-1 !text-xs`} onClick={() => onFollow(f)}>
+            <Button key={f} size="sm" className="!rounded-full" onClick={() => onFollow(f)}>
               {f}
-            </button>
+            </Button>
           ))}
         </div>
       )}
       {res.graph && (res.graph.entities.length > 0 || res.graph.relations.length > 0) && (
-        <details className="text-sm">
-          <summary className="cursor-pointer font-medium">Knowledge graph context</summary>
-          <div className="mt-2 space-y-2">
+        <details className="group rounded-lg border border-line text-sm">
+          <summary className="flex min-h-11 items-center justify-between px-3 font-medium lg:min-h-9">
+            Knowledge graph context <ChevronDown size={16} aria-hidden="true" className="transition-transform duration-150 group-open:rotate-180" />
+          </summary>
+          <div className="space-y-2 border-t border-line p-3">
             <ul className="space-y-1">
               {res.graph.entities.map((e) => (
                 <li key={e.name}>
@@ -105,23 +108,25 @@ export function AnswerView({
         </details>
       )}
       {res.sources.length > 0 && (
-        <details open={searchOnly} className="text-sm">
-          <summary className="cursor-pointer font-medium">Retrieved sources ({res.sources.length})</summary>
-          <ul className="mt-2 space-y-2">
+        <details open={searchOnly} className="group rounded-lg border border-line text-sm">
+          <summary className="flex min-h-11 items-center justify-between px-3 font-medium lg:min-h-9">
+            Retrieved sources ({res.sources.length}) <ChevronDown size={16} aria-hidden="true" className="transition-transform duration-150 group-open:rotate-180" />
+          </summary>
+          <ul className="space-y-2 border-t border-line p-3">
             {res.sources.map((s) => (
-              <li key={s.id} className="rounded-md border border-slate-200 p-2 dark:border-slate-800">
+              <li key={s.id} className="rounded-md border border-line p-2 transition-colors duration-150 hover:bg-subtle">
                 <button
                   type="button"
-                  className="w-full text-left focus-visible:outline-2 focus-visible:outline-indigo-600"
+                  className="w-full cursor-pointer rounded text-left"
                   onClick={() => onOpen(srcExcerpt(s))}
                 >
-                  <span className="font-semibold">[{s.id}]</span> {s.title}{' '}
+                  <span className="font-mono font-semibold">[{s.id}]</span> {s.title}{' '}
                   <span className={muted}>
                     · {s.project} · {s.occurred_at ?? 'undated'} · v{s.version} · {s.loc}
                   </span>
-                  {s.status === 'superseded' && <Chip className="ml-2 !bg-amber-100 !text-amber-900">superseded</Chip>}
+                  {s.status === 'superseded' && <Chip tone="warning" className="ml-2 ">superseded</Chip>}
                   {s.flagged && (
-                    <span className="ml-2 text-xs text-amber-800 dark:text-amber-300">
+                    <span className="ml-2 text-xs font-medium text-warning-fg">
                       contains instruction-like text withheld from the AI
                     </span>
                   )}
@@ -131,7 +136,7 @@ export function AnswerView({
           </ul>
         </details>
       )}
-      <p className={`text-xs ${muted}`}>
+      <p className={`${mono} text-xs ${muted}`}>
         {res.generated && res.generation.model
           ? `${res.generation.provider} · ${res.generation.model}`
           : 'no AI text'}{' '}
@@ -140,6 +145,8 @@ export function AnswerView({
     </div>
   )
 }
+
+const STARTERS = ['Why did Horizon limit retries?', 'What happened before that?']
 
 interface Turn {
   label: string
@@ -194,17 +201,14 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
 
   return (
     <div className="space-y-4">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div>
-          <h2 className="text-xl font-semibold">Ask Echo</h2>
-          <p className={`text-sm ${muted}`}>Answers cite the library. If it is not there, Echo says so.</p>
-        </div>
-        <button type="button" className={btn} onClick={() => setTurns([])} disabled={!turns.length || busy}>
-          New conversation
-        </button>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <PageIntro>Answers cite the library. If it is not there, Echo says so.</PageIntro>
+        <Button onClick={() => setTurns([])} disabled={!turns.length || busy}>
+          <RotateCcw size={16} aria-hidden="true" /> New conversation
+        </Button>
       </div>
 
-      <div className={`${panel} grid gap-3 sm:grid-cols-3`}>
+      <Card aria-label="Question scope" className="grid gap-3 sm:grid-cols-3">
         <Field label="Project">
           <select className={input} value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">All projects</option>
@@ -224,52 +228,51 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
           </select>
         </Field>
         {status?.graph?.enabled && (
-          <label className="flex items-center gap-2 text-sm sm:col-span-3">
+          <label className="flex min-h-11 items-center gap-2 text-sm sm:col-span-3">
             <input
               type="checkbox"
               checked={useGraph}
               onChange={(e) => setUseGraph(e.target.checked)}
-              className="h-4 w-4 accent-indigo-700"
+              className="h-4 w-4 accent-primary"
             />
             Also rank with knowledge graph (experimental)
           </label>
         )}
-      </div>
+      </Card>
 
       <div className="space-y-4" aria-live="polite" aria-busy={busy}>
         {turns.length === 0 && (
-          <div className={`${panel} text-sm`}>
-            <p className="font-medium">Try asking</p>
-            <ul className={`mt-1 list-disc pl-5 ${muted}`}>
-              <li>Why did Horizon limit retries?</li>
-              <li>What happened before that?</li>
-            </ul>
-          </div>
+          <EmptyState icon={MessageSquare} title="Ask about decisions, incidents or lessons">
+            <p>Try one of these, or type your own question below.</p>
+            <div className="mt-3 flex flex-wrap justify-center gap-2">
+              {STARTERS.map((x) => (
+                <Button key={x} size="sm" className="!rounded-full" disabled={busy} onClick={() => void send(x)}>
+                  {x}
+                </Button>
+              ))}
+            </div>
+          </EmptyState>
         )}
         {turns.map((t, i) => (
           <div key={i} className="space-y-2">
-            <p className="ml-auto w-fit max-w-[90%] rounded-lg bg-indigo-700 px-3 py-2 text-sm text-white dark:bg-indigo-500">
+            <p className="ml-auto w-fit max-w-[90%] rounded-xl rounded-br-sm bg-primary px-3.5 py-2 text-sm text-on-primary">
               {t.label}
             </p>
-            <div className={panel}>
-              {t.error && <Alert tone="error">{t.error}</Alert>}
-              {!t.res && !t.error && (
-                <p className="flex items-center gap-2 text-sm">
-                  <Spinner /> Searching the library and composing a cited answer…
-                </p>
-              )}
+            <Card as="div">
+              {t.error && <Banner tone="error">{t.error}</Banner>}
+              {!t.res && !t.error && <Loading label="Searching the library and composing a cited answer…" />}
               {t.res && <AnswerView res={t.res} onOpen={onOpen} onFollow={i === turns.length - 1 ? (f) => void send(f) : undefined} />}
-            </div>
+            </Card>
           </div>
         ))}
-        <div ref={end} />
+        <div ref={end} className="scroll-mb-40" />
       </div>
 
-      <form onSubmit={submit} className="sticky bottom-0 space-y-2 bg-slate-50 py-3 dark:bg-slate-950">
+      <form onSubmit={submit} className="sticky bottom-0 -mx-4 space-y-2 border-t border-line bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
         <label htmlFor="ask-q" className="sr-only">
           Your question
         </label>
-        <div className="flex gap-2">
+        <div className="flex items-end gap-2">
           <textarea
             id="ask-q"
             rows={2}
@@ -285,19 +288,14 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
               }
             }}
           />
-          <button type="submit" className={btnPrimary} disabled={busy || q.trim().length < 2}>
-            {busy ? <Spinner /> : 'Ask'}
-          </button>
+          <Button type="submit" variant="primary" className="shrink-0" loading={busy} disabled={q.trim().length < 2}>
+            {!busy && <SendHorizontal size={16} aria-hidden="true" />} Ask
+          </Button>
         </div>
         {project && (
-          <button
-            type="button"
-            className={btn}
-            disabled={busy}
-            onClick={() => void send(BRIEF_QUESTION, `Project brief: ${project}`)}
-          >
+          <Button size="sm" disabled={busy} onClick={() => void send(BRIEF_QUESTION, `Project brief: ${project}`)}>
             Project brief for {project}
-          </button>
+          </Button>
         )}
       </form>
     </div>
