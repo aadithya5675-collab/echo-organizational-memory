@@ -1,0 +1,24 @@
+# Render blueprint for ECHO (free web service, Docker). Cloud mode: authenticated upload, indexing, library,
+# BM25 search, history, timeline and discovery with retrieval-only cards. No LLM and no embedding model run here
+# (they do not fit a 512 MB free instance), and the page says so. The free filesystem is ephemeral: the synthetic
+# library is re-seeded on every start and uploads are lost on restart, deploy or idle spin-down.
+services:
+  - type: web
+    name: echo-memory
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: ECHO_LLM_PROVIDER
+        value: "off"
+      - key: ECHO_EMBED_MODEL
+        value: "off"
+      - key: ECHO_REQUIRE_SECRET_KEY
+        value: "1"
+      - key: ECHO_SECRET_KEY
+        generateValue: true
+      - key: ECHO_DEMO_PASSWORD   # login "demo" (admin); read it in the Render dashboard, never in logs
+        generateValue: true
+      - key: ECHO_VIEWER_PASSWORD # login "viewer" (read-only), for judges
+        generateValue: true

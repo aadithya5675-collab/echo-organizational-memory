@@ -124,6 +124,11 @@ class Store:
                 if doc["project"] != m["project"]:
                     raise IngestError(f"A new version must stay in project {doc['project']}.")
             else:
+                if not m["doc_key"]:  # no explicit key: the same content already current in this project is a duplicate
+                    same = c.execute("SELECT v.id FROM versions v JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND"
+                                     " d.project=? AND d.active_version=v.id AND v.sha256=?", (WORKSPACE, m["project"], sha)).fetchone()
+                    if same:
+                        return {**self.version(same["id"], c), "duplicate": True}
                 key = m["doc_key"] or re.sub(r"[^a-z0-9]+", "-", m["title"].lower()).strip("-")[:60] + "-" + uuid.uuid4().hex[:6]
                 doc = c.execute("SELECT * FROM documents WHERE workspace=? AND doc_key=?", (WORKSPACE, key)).fetchone()
                 if doc:  # same logical key: content it already holds is a duplicate, new content must be an explicit version

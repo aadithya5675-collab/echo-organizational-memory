@@ -81,7 +81,10 @@ class Users:
         now = time.time()
         with _lock:
             recent = [t for t in _fails.get(username, []) if now - t < LOCK_S]
-            _fails[username] = recent
+            if recent:
+                _fails[username] = recent
+            else:
+                _fails.pop(username, None)  # no unbounded growth from arbitrary usernames
             if len(recent) >= MAX_FAILS:
                 raise AuthError(f"Too many failed attempts; try again in {LOCK_S} seconds.")
         u = self._load().get(username)

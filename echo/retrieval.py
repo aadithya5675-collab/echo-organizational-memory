@@ -10,6 +10,7 @@ import os
 import re
 import threading
 import time
+import unicodedata
 
 import httpx
 import numpy as np
@@ -100,7 +101,8 @@ def sentences(text: str, min_words: int = 5) -> list[str]:
 
 def terms(text: str) -> list[str]:
     seen, out = set(), []
-    for t in re.findall(r"[a-z0-9]+", text.lower()):
+    folded = "".join(ch for ch in unicodedata.normalize("NFKD", text.lower()) if not unicodedata.combining(ch))
+    for t in re.findall(r"[^\W_]+", folded):  # same folding as FTS5 unicode61 (remove_diacritics)
         if len(t) > 1 and t not in STOP and t not in seen:
             seen.add(t)
             out.append(t)

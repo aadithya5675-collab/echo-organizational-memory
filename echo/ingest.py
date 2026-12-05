@@ -16,6 +16,7 @@ MAX_CHARS = 100_000
 TARGET_WORDS, MAX_WORDS = 130, 180  # all-minilm takes 512 tokens and refuses longer input (measured 2026-12-05)
 KINDS = ("meeting", "email", "report", "decision", "lesson", "update", "other")
 TEXT_EXT, PDF_EXT, DOCX_EXT = ("txt", "md", "markdown"), ("pdf",), ("docx",)
+ZIP_SIGS = (b"PK\x03\x04", b"PK\x05\x06", b"PK\x07\x08")
 _PDF_LOCK = threading.Lock()  # pdfium is not thread-safe
 
 # Lines that read like instructions to an AI. They stay searchable and visible to people, but are withheld from the model.
@@ -93,7 +94,9 @@ def _docx(data: bytes) -> list[dict]:
         root = ET.fromstring(z.read(info))
     except ET.ParseError:
         raise IngestError("DOCX body is not valid XML.") from None
-    paras = ["".join(t.text or "" for t in p.iter(f"{W}t")) for p in root.iter(f"{W}p")]
+    def para_text(p) -> str:
+        return "".join((el.text or "") if el.tag == f"{W}t" else " " for el in p.iter() if el.tag in (f"{W}t", f"{W}tab", f"{W}br", f"{W}cr"))
+    paras = [para_text(p) for p in root.iter(f"{W}p")]
     return [{"page": None, "text": "\n\n".join(p for p in paras if p.strip())}]
 
 
@@ -105,7 +108,7 @@ def extract(name: str, data: bytes) -> list[dict]:
     if not data.strip():
         raise IngestError("File is empty.")
     if ext in TEXT_EXT:
-        if data[:5] == b"%PDF-" or data[:2] == b"PK":
+        if data[:5] == b"%PDF-" or data[:4] in ZIP_SIGS:
             raise IngestError("File content does not match its .txt/.md extension.")
         segs = [{"page": None, "text": _decode(data)}]
     elif ext in PDF_EXT:
@@ -113,7 +116,7 @@ def extract(name: str, data: bytes) -> list[dict]:
             raise IngestError("File content is not a PDF.")
         segs = _pdf(data)
     elif ext in DOCX_EXT:
-        if data[:2] != b"PK":
+        if data[:4] not in ZIP_SIGS:
             raise IngestError("File content is not a DOCX.")
         segs = _docx(data)
     else:
@@ -183,9 +186,12 @@ def _is_heading(p: str) -> bool:
 
 def chunk(segments: list[dict]) -> list[dict]:
     """Chunks of ~130 words (max 180) that never cross a page. Each keeps its page, paragraph range and the nearest
-    heading. The stored text is the exact extracted text (whitespace collapsed), nothing generated."""
+    heading. The stored text is the extracted body text (whitespace collapsed), nothing generated; heading lines are
+    kept in `heading` and in the search index. A segment with no body (a short note of heading-like lines) keeps
+    those lines as its text, so nothing uploaded is ever silently dropped."""
     out: list[dict] = []
     for seg in segments:
+        before = len(out)
         heading = None
         buf: list[str] = []
         start = 0
@@ -225,6 +231,9 @@ def chunk(segments: list[dict]) -> list[dict]:
                     flush(i)
                     buf, start = [], i + 1
         flush(len(paras))
+        if len(out) == before and paras:  # nothing but heading-like lines: index them as the text
+            out.append({"page": seg["page"], "para_start": 1, "para_end": len(paras), "heading": None,
+                        "text": "\n\n".join(paras)})
     for k, c in enumerate(out):
         c["ordinal"] = k
         a, b = c.pop("para_start"), c.pop("para_end")

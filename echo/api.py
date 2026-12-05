@@ -93,7 +93,7 @@ def resume_pending():
 
 
 # ---------- seed + demo login ----------
-def seed(st: Store | None = None) -> dict:
+def seed(st: Store | None = None, background: bool = True) -> dict:
     """Load samples/manifest.json (synthetic Northstar Engineering corpus). Idempotent: identical content is a
     duplicate; no discovery runs on the seed (it is the history). Embeddings are computed in the background."""
     st = st or store()
@@ -114,7 +114,10 @@ def seed(st: Store | None = None) -> dict:
             dup += 1
         else:
             added += 1
-            _POOL.submit(_process, v["id"], False)
+            if background:
+                _POOL.submit(_process, v["id"], False)
+            else:
+                index_version(st, v["id"])
     return {"added": added, "duplicates": dup}
 
 
@@ -315,6 +318,32 @@ def documents(project: str | None = None, kind: str | None = None, archived: boo
 @app.get("/documents/{doc_id}")
 def document(doc_id: str):
     return _404(store().document, doc_id)
+
+
+_CHANGES: dict = {}  # (from, to, model) -> result; versions are immutable, so the comparison is too
+
+
+@app.get("/documents/{doc_id}/changes")
+def changes(doc_id: str, frm: str | None = None, to: str | None = None):
+    """What changed between two versions (default: the current one and the one it superseded), with citations."""
+    st = store()
+    d = _404(st.document, doc_id)
+    vs = {v["id"]: v for v in d["versions"]}
+    if len(vs) < 2:
+        raise HTTPException(422, "This document has only one version.")
+    new = vs.get(to) or d["versions"][0]
+    old = vs.get(frm) or vs.get(new["supersedes"]) or d["versions"][1]
+    if old["id"] == new["id"] or old["doc_id"] != doc_id or new["doc_id"] != doc_id:
+        raise HTTPException(422, "Pick two different versions of this document.")
+    base = {"from": old, "to": new}
+    key = (old["id"], new["id"], echo_ai.MODEL)
+    if key not in _CHANGES:
+        try:
+            _CHANGES[key] = echo_ai.compare_versions(st.chunks_of(old["id"]), st.chunks_of(new["id"]))
+        except echo_ai.AIError as e:
+            return {**base, "summary": f"AI unavailable ({e}); compare the two versions below.", "changes": [], "generated": False,
+                    "sources": {}}
+    return {**base, **_CHANGES[key], "generated": True}
 
 
 @app.get("/versions/{vid}")
