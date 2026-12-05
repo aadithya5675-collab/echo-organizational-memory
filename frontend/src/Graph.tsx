@@ -27,38 +27,47 @@ function layout(nodes: GraphNode[], edges: GraphEdge[]): Map<string, { x: number
     const b = idx.get(e.target)
     return a === undefined || b === undefined ? [] : [[a, b] as const]
   })
-  for (let it = 0; it < 250; it++) {
-    const cool = 1 - it / 250
+  // Fruchterman–Reingold: ideal edge length scales with the area per node, so spacing adapts to the node count.
+  const kOpt = 0.75 * Math.sqrt((W * H) / Math.max(n, 1))
+  const steps = 300
+  for (let it = 0; it < steps; it++) {
+    const temp = 40 * (1 - it / steps) + 0.5
     const f = p.map(() => ({ x: 0, y: 0 }))
     for (let i = 0; i < n; i++)
       for (let j = i + 1; j < n; j++) {
         const dx = p[i].x - p[j].x || 0.01
         const dy = p[i].y - p[j].y || 0.01
-        const d2 = Math.max(dx * dx + dy * dy, 25)
-        const k = 20000 / (d2 * Math.sqrt(d2))
-        f[i].x += dx * k
-        f[i].y += dy * k
-        f[j].x -= dx * k
-        f[j].y -= dy * k
+        const d = Math.max(Math.hypot(dx, dy), 1)
+        const rep = (kOpt * kOpt) / d
+        f[i].x += (dx / d) * rep
+        f[i].y += (dy / d) * rep
+        f[j].x -= (dx / d) * rep
+        f[j].y -= (dy / d) * rep
       }
     for (const [a, b] of links) {
       const dx = p[b].x - p[a].x
       const dy = p[b].y - p[a].y
-      const d = Math.hypot(dx, dy) || 1
-      const k = (0.05 * (d - 70)) / d
-      f[a].x += dx * k
-      f[a].y += dy * k
-      f[b].x -= dx * k
-      f[b].y -= dy * k
+      const d = Math.max(Math.hypot(dx, dy), 1)
+      const att = (d * d) / kOpt
+      f[a].x += (dx / d) * att
+      f[a].y += (dy / d) * att
+      f[b].x -= (dx / d) * att
+      f[b].y -= (dy / d) * att
     }
     for (let i = 0; i < n; i++) {
-      f[i].x += (W / 2 - p[i].x) * 0.03
-      f[i].y += (H / 2 - p[i].y) * 0.03
-      p[i].x = Math.min(W - 60, Math.max(60, p[i].x + Math.max(-20, Math.min(20, f[i].x)) * cool))
-      p[i].y = Math.min(H - 30, Math.max(30, p[i].y + Math.max(-20, Math.min(20, f[i].y)) * cool))
+      f[i].x += (W / 2 - p[i].x) * 0.35 // gravity keeps separate clusters close together
+      f[i].y += (H / 2 - p[i].y) * 0.35
+      const m = Math.hypot(f[i].x, f[i].y) || 1
+      p[i].x += (f[i].x / m) * Math.min(m, temp)
+      p[i].y += (f[i].y / m) * Math.min(m, temp)
     }
   }
-  return new Map(nodes.map((nd, i) => [nd.id, p[i]]))
+  // fit the result into the canvas (no hard walls during the simulation)
+  const xs = p.map((q) => q.x)
+  const ys = p.map((q) => q.y)
+  const [x0, x1, y0, y1] = [Math.min(...xs), Math.max(...xs), Math.min(...ys), Math.max(...ys)]
+  const s = Math.min((W - 120) / Math.max(x1 - x0, 1), (H - 60) / Math.max(y1 - y0, 1))
+  return new Map(nodes.map((nd, i) => [nd.id, { x: 60 + (p[i].x - x0) * s, y: 30 + (p[i].y - y0) * s }]))
 }
 
 export default function Graph({ status, onOpen }: { status: Status | undefined; onOpen: (e: Excerpt) => void }) {
@@ -76,7 +85,19 @@ export default function Graph({ status, onOpen }: { status: Status | undefined; 
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [empty])
 
-  const nodes = useMemo(() => data?.nodes.slice(0, 150) ?? [], [data])
+  // entities with no relation among the shown ones add clutter, not information
+  const nodes = useMemo(() => {
+    const all = data?.nodes.slice(0, 150) ?? []
+    const ids = new Set(all.map((x) => x.id))
+    const es = (data?.edges ?? []).filter((e) => ids.has(e.source) && ids.has(e.target))
+    // connected components; isolated entities and pairs are hidden (clusters of 3+ carry the structure)
+    const parent = new Map(all.map((x) => [x.id, x.id]))
+    const find = (a: string): string => (parent.get(a) === a ? a : find(parent.get(a)!))
+    for (const e of es) parent.set(find(e.source), find(e.target))
+    const size = new Map<string, number>()
+    for (const x of all) size.set(find(x.id), (size.get(find(x.id)) ?? 0) + 1)
+    return all.filter((x) => (size.get(find(x.id)) ?? 0) >= 3)
+  }, [data])
   const pos = useMemo(() => layout(nodes, data?.edges ?? []), [nodes, data])
   const projects = useMemo(() => [...new Set(nodes.flatMap((n) => n.projects))].sort(), [nodes])
   const maxDeg = Math.max(1, ...nodes.map((n) => n.degree))

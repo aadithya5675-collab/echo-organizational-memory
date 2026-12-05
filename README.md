@@ -15,6 +15,10 @@ TRIVORA 2026 · Project Echo · AI-powered organizational memory
 ![LightRAG](https://img.shields.io/badge/LightRAG-knowledge%20graph-orange)
 ![Graphiti](https://img.shields.io/badge/Graphiti-temporal%20facts-blue)
 
+<img src="docs/screens/discovery-card.jpg" alt="An Echo experience card: a new Nova incident note matched to the Horizon release 4.2 retrospective from 232 days earlier, with failed attempts, the fix that worked, what may differ and a suggested check" width="820">
+
+<sub>A real card, generated live by the local model when the Nova incident note was pasted (synthetic data).</sub>
+
 </div>
 
 ## 1. The problem
@@ -36,6 +40,8 @@ ask for.
 3. It finds the **Horizon release 4.2 retrospective** from April — another project, 232 days earlier — that described the same symptom.
 4. The local model reads both, must cite them, and may answer "not related" (which suppresses the card).
 5. The card appears on the Discover feed: *more workers made it worse, unlimited retries caused an outage, recycling connections with a health check fixed it; check whether Nova's workers reuse stale connections after failover.*
+
+<img src="docs/screens/knowledge-graph.jpg" alt="Knowledge graph view: entities extracted from the library, coloured by project" width="720">
 
 ## 4. Architecture
 ```
