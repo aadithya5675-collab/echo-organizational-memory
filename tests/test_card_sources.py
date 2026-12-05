@@ -99,3 +99,24 @@ def test_api_never_returns_a_deleted_secondary_source(client, api_env, admin):
                 f"/api/discoveries?version={new['id']}&include_hidden=true"):
         assert SECOND not in client.get(url, headers=admin).text, url
     assert client.get(f"/api/versions/{extra['id']}", headers=admin).status_code == 404
+
+
+def test_review_queue_policy_switch_and_export_only_approved(client, api_env, admin, viewer):
+    st = api_env.store()
+    new, old, extra = setup(st)
+    (d,) = st.discoveries()
+    body = {"verdict": "incorrect", "corrected_relation": "not_related", "reason": "different cause"}
+    assert client.post(f"/api/discoveries/{d['id']}/review", json=body, headers=viewer).status_code == 403
+    rid = client.post(f"/api/discoveries/{d['id']}/review", json=body, headers=admin).json()["id"]
+    assert client.get("/api/reviews/export", headers=admin).json()["rows"] == []  # nothing before approval
+    assert client.post(f"/api/reviews/{rid}/approve", headers=admin).status_code == 200
+    rows = client.get("/api/reviews/export", headers=admin).json()["rows"]
+    assert len(rows) == 1 and json.loads(rows[0]["output"])["relation"] == "not_related" and SECOND in rows[0]["context"]
+    assert client.post("/api/learning/policy", json={"id": "baseline_v0"}, headers=viewer).status_code == 403
+    assert client.post("/api/learning/policy", json={"id": "../x"}, headers=admin).status_code == 422
+    assert client.post("/api/learning/policy", json={"id": "baseline_v0"}, headers=admin).json()["active_policy"] == "baseline_v0"
+    assert client.get("/api/learning", headers=viewer).json()["active_policy"] == "baseline_v0"
+    assert client.post("/api/learning/policy", json={"id": None}, headers=admin).json()["active_policy"] is None
+    st.delete(extra["doc_id"])  # a deleted source removes the card, its review and its export row
+    assert client.get("/api/reviews", headers=admin).json() == []
+    assert client.get("/api/reviews/export", headers=admin).json()["rows"] == []

@@ -53,6 +53,12 @@ VERSION = _version()
 STATE: dict = {}
 
 
+def ops_atomic_write(path: Path, text: str):
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(text, encoding="utf-8")
+    tmp.replace(path)
+
+
 def store() -> Store:
     if "store" not in STATE:
         STATE["store"] = Store(DATA)
@@ -492,6 +498,86 @@ def feedback(request: Request, did: str, body: Feedback):
     if not store().feedback(did, body.value, _user(request)):
         raise HTTPException(404, "Not found")
     return {"ok": True}
+
+
+class Review(BaseModel):
+    verdict: str = Field(pattern="^(correct|incorrect)$")
+    corrected_relation: str | None = Field(None, pattern="^(not_related|same_kind_of_problem|same_decision_or_proposal|same_risk)$")
+    reason: str = Field("", max_length=500)
+
+
+@app.post("/discoveries/{did}/review")
+def review(request: Request, did: str, body: Review):
+    rid = store().add_review(did, body.verdict, body.corrected_relation, body.reason, _user(request))
+    if not rid:
+        raise HTTPException(404, "Not found")
+    return {"id": rid}
+
+
+@app.get("/reviews")
+def reviews():
+    return store().reviews()
+
+
+@app.post("/reviews/{rid}/approve")
+def approve_review(request: Request, rid: str):
+    if not store().approve_review(rid, _user(request)):
+        raise HTTPException(404, "Not found or already approved")
+    return {"ok": True}
+
+
+@app.get("/reviews/export")
+def export_reviews():
+    """Approved corrections as task rows (instruction/context/output) for the next adaptation cycle. Only approved
+    reviews of cards whose sources still exist; the operator decides whether to upload them (synthetic data only)."""
+    from .discovery import CARD_SYSTEM
+    from .ai import source_block
+    rows = []
+    for r in store().reviews():
+        if not r["approved_by"]:
+            continue
+        card = r["card"]
+        ctx = "\n\n".join(source_block(s["label"], store().chunk(s["chunk_id"])) for s in card["sources"])
+        out = dict(card["insight"] or {})
+        if r["verdict"] == "incorrect" and r["corrected_relation"] == "not_related":
+            out = {"relation": "not_related", "headline": "-", "current_problem": {"text": "-", "ids": []},
+                   "past_problem": {"text": "-", "ids": []}, "tried": [], "why_relevant": {"text": "-", "ids": []},
+                   "differences": "-", "suggestion": "-"}
+        elif r["corrected_relation"]:
+            out["relation"] = r["corrected_relation"]
+        out.pop("meta", None)
+        rows.append({"instruction": CARD_SYSTEM, "context": ctx, "output": json.dumps(out, ensure_ascii=False),
+                     "review_id": r["id"], "reason": r["reason"]})
+    return {"rows": rows, "note": "Approved reviewer corrections only. Upload to Adaption only with operator approval."}
+
+
+@app.get("/learning")
+def learning():
+    from . import policy
+    root = ROOT / "adapt"
+    man = json.loads((root / "manifest.json").read_text(encoding="utf-8")) if (root / "manifest.json").exists() else {}
+    results = []
+    for f in sorted((root / "results").glob("*.json")) if (root / "results").exists() else []:
+        results.append(json.loads(f.read_text(encoding="utf-8")))
+    return {"active_policy": policy.active_id(DATA), "policies": policy.available(), "manifest": man,
+            "results": results, "generation": echo_ai.info()}
+
+
+class PolicyChoice(BaseModel):
+    id: str | None = Field(None, pattern="^[a-z0-9_-]{1,40}$")
+
+
+@app.post("/learning/policy")
+def set_policy(body: PolicyChoice):
+    from . import policy
+    if body.id and policy.load(body.id) is None:
+        raise HTTPException(404, "Unknown policy")
+    f = DATA / "active_policy.json"
+    if body.id:
+        ops_atomic_write(f, json.dumps({"id": body.id}))
+    else:
+        f.unlink(missing_ok=True)  # rollback to no worked examples
+    return {"active_policy": body.id}
 
 
 @app.post("/versions/{vid}/rescan")

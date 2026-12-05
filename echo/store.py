@@ -42,6 +42,10 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(body, chunk_id UNINDEXE
 CREATE TABLE IF NOT EXISTS memory_items(
   id TEXT PRIMARY KEY, chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL,
   quote TEXT NOT NULL, method TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS reviews(
+  id TEXT PRIMARY KEY, discovery_id TEXT NOT NULL REFERENCES discoveries(id) ON DELETE CASCADE,
+  verdict TEXT NOT NULL, corrected_relation TEXT, reason TEXT, reviewer TEXT NOT NULL, created_at TEXT NOT NULL,
+  approved_by TEXT, approved_at TEXT);
 CREATE TABLE IF NOT EXISTS memory_entries(
   id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL, data TEXT NOT NULL,
@@ -273,6 +277,28 @@ class Store:
     def feedback(self, did: str, value: str, user: str) -> bool:
         with self.conn() as c:  # recorded for people only: it never edits sources and never trains anything
             return c.execute("UPDATE discoveries SET feedback=?, feedback_by=? WHERE id=?", (value, user, did)).rowcount > 0
+
+    # ---------- reviewer corrections (queue only: nothing trains or changes sources automatically) ----------
+    def add_review(self, did: str, verdict: str, corrected: str | None, reason: str, user: str) -> str | None:
+        with self.conn() as c:
+            if not c.execute("SELECT 1 FROM discoveries WHERE id=?", (did,)).fetchone():
+                return None
+            rid = uuid.uuid4().hex
+            c.execute("INSERT INTO reviews(id, discovery_id, verdict, corrected_relation, reason, reviewer, created_at)"
+                      " VALUES(?,?,?,?,?,?,?)", (rid, did, verdict, corrected, reason[:500], user, now_iso()))
+            return rid
+
+    def approve_review(self, rid: str, user: str) -> bool:
+        with self.conn() as c:
+            return c.execute("UPDATE reviews SET approved_by=?, approved_at=? WHERE id=? AND approved_by IS NULL",
+                             (user, now_iso(), rid)).rowcount > 0
+
+    def reviews(self) -> list[dict]:
+        """Reviews whose card is still visible to the read path (a deleted/archived source hides its review too)."""
+        visible = {d["id"]: d for d in self.discoveries(include_hidden=True, limit=500)}
+        with self.conn() as c:
+            rows = [dict(r) for r in c.execute("SELECT * FROM reviews ORDER BY created_at DESC")]
+        return [{**r, "card": visible[r["discovery_id"]]} for r in rows if r["discovery_id"] in visible]
 
     def discoveries(self, new_version: str | None = None, include_hidden: bool = False, limit: int = 30) -> list[dict]:
         q = ("SELECT d.* FROM discoveries d JOIN versions nv ON nv.id=d.new_version JOIN documents nd ON nd.id=nv.doc_id"
