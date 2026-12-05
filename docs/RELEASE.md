@@ -16,3 +16,14 @@
 Known limitations: small synthetic evaluation, no user study; the model still refuses some answerable questions;
 two related notes are missed by discovery; model-off (cloud) discovery is lexical and can choose the wrong record;
 knowledge-graph and fact layers are local-only and their extraction is noisy.
+
+## ECHO Adapt (Adaption Labs) — added 5 December 2026, evening
+| Item | Status |
+|---|---|
+| Hosted inference | Adaption `qwen3.8-27b` (reasoning off), chosen on dev against gemma-4-31b-it and deepseek-v4-flash; all model calls through one boundary with usage accounting (`echo/ai.py`) |
+| Memory compiler | facts + narratives per version, excerpt-validated, deletion-safe (`echo/memory.py`, `tests/test_memory.py`) |
+| Adaptive Data run | dataset `a066b618-3773-43b9-a5ad-e92dccd49335`, run `dataset-d33f6ced-280a-49de-b8f3-a135f1ddb327-1796469323589`, quoted 2 credits; 44/44 adapted originals accepted, 100 Expand rows rejected; platform quality 10.0 → 6.6; custom rubric 0.0 → 3.23 (98 rows, "before" likely an artefact) |
+| Held-out comparison (25 notes, run once) | adapted examples cut false cards vs seed examples (12→9, 11→8); examples of either kind worse than none → default stays no policy, memory recall off (`docs/ADAPT.md`) |
+| Learning Lab | policies with provenance, activate/rollback (admin), run manifest, measured results, reviewer queue with approved-only export |
+| Cloud | deploys with `ECHO_LLM_PROVIDER=adaption`; needs `ADAPTION_API_KEY` set in the Render dashboard, otherwise labelled search-only |
+| Not done | AutoScientist (no training quote, ~44 vetted rows vs ~20k-row examples, local serving unverified); native stack memory (not needed) |
