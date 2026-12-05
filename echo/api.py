@@ -59,8 +59,38 @@ def store() -> Store:
     return STATE["store"]
 
 
-# ---------- background indexing: embeddings, then discovery (one worker, bounded) ----------
+def graph():
+    """LightRAG knowledge graph (optional local AI layer; off in the cloud or when not installed)."""
+    if "graph" not in STATE:
+        from .graph import KnowledgeGraph
+        STATE["graph"] = KnowledgeGraph(DATA)
+    return STATE["graph"]
+
+
+def facts():
+    """Graphiti temporal fact memory (optional local AI layer)."""
+    if "facts" not in STATE:
+        from .facts import FactMemory
+        STATE["facts"] = FactMemory(DATA)
+    return STATE["facts"]
+
+
+# ---------- background work ----------
+# _POOL: embeddings then discovery for each new version (fast; a new upload's card never waits for the slow layers).
+# _SLOW: knowledge-graph and fact extraction (minutes per document with a local model), one at a time.
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-index")
+_SLOW = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-graph")
+
+
+def _layers(vid: str):
+    try:
+        st = store()
+        if graph().enabled:
+            graph().index_version(st, vid)
+        if facts().enabled:
+            facts().add_version(st, vid)
+    except Exception:
+        ops.log.error(json.dumps({"echo_layers_error": vid, "error": traceback.format_exc()[-800:]}))
 
 
 def _process(vid: str, discover: bool):
@@ -68,7 +98,8 @@ def _process(vid: str, discover: bool):
         st = store()
         index_version(st, vid)
         if discover:
-            echo_discovery.scan(st, vid)
+            echo_discovery.scan(st, vid, kg=graph())
+        _SLOW.submit(_layers, vid)
     except Exception:
         ops.log.error(json.dumps({"echo_index_error": vid, "error": traceback.format_exc()[-800:]}))
         try:
@@ -90,6 +121,8 @@ def resume_pending():
     for vid in st.pending_versions("embed_status", ("pending", "failed")):
         if vid not in st.pending_versions("discovery_status"):
             _POOL.submit(_process, vid, False)
+    for vid in st.eligible():  # layers skip versions they already hold
+        _SLOW.submit(_layers, vid)
 
 
 # ---------- seed + demo login ----------
@@ -117,7 +150,7 @@ def seed(st: Store | None = None, background: bool = True) -> dict:
             if background:
                 _POOL.submit(_process, v["id"], False)
             else:
-                index_version(st, v["id"])
+                index_version(st, v["id"])  # eval/tests: embeddings only; graph and facts are built on demand
     return {"added": added, "duplicates": dup}
 
 
@@ -258,6 +291,7 @@ def status():
             "retrieval_mode": "hybrid (BM25 + embeddings, RRF)" if s["embedded"] else "lexical (BM25)",
             "pending": {"embeddings": len(st.pending_versions("embed_status", ("pending",))),
                         "discovery": len(st.pending_versions("discovery_status"))},
+            "graph": graph().status(), "facts": facts().status(),
             "kinds": KINDS, "limits": {"file_mb": MAX_BYTES // (1024 * 1024), "files_per_upload": MAX_FILES}}
 
 
@@ -372,6 +406,12 @@ def archive(doc_id: str, body: Archive):
 def delete(doc_id: str, confirm: str = ""):
     if confirm != doc_id:
         raise HTTPException(422, "Permanent delete: pass confirm=<document id>.")
+    vids = [v["id"] for v in _404(store().document, doc_id)["versions"]]
+    for v in vids:  # derived layers first, so nothing extracted from a deleted record survives
+        if graph().enabled:
+            graph().remove_version(v)
+        if facts().enabled:
+            facts().remove_version(v)
     if not store().delete(doc_id):
         raise HTTPException(404, "Not found")
     return {"ok": True}
@@ -388,6 +428,7 @@ class Ask(BaseModel):
     project: str | None = Field(None, max_length=40)
     as_of: str | None = None
     include_history: bool | None = None  # None = decide from the question wording
+    use_graph: bool = True
 
 
 def _scope(body: Ask) -> tuple[dict, str]:
@@ -416,9 +457,12 @@ def ask(body: Ask):
     history = [t.model_dump() for t in body.history]
     versions, scope = _scope(body)
     q = echo_ai.retrieval_query(body.question, history)
-    res = search(store(), q, versions)
+    kg = graph().query(store(), q, versions) if graph().enabled and body.use_graph else None
+    res = search(store(), q, versions, graph=[c["chunk_id"] for c in kg["chunks"]] if kg else None)
     t1 = time.perf_counter()
     out = echo_ai.answer(body.question, history, res["hits"], scope=scope)
+    if kg:
+        out["graph"] = {"entities": kg["entities"][:8], "relations": kg["relations"][:8]}
     return {**out, "retrieval": {"mode": res["mode"], "query": q, "scope": scope, "ms": res["ms"]},
             "ms": {"retrieval": round((t1 - t0) * 1000), "total": round((time.perf_counter() - t0) * 1000)}}
 
@@ -452,6 +496,28 @@ def retry_embeddings():
     for v in vids:
         _POOL.submit(_process, v, False)
     return {"queued": len(vids)}
+
+
+@app.get("/graph")
+def knowledge_graph(project: str | None = None, limit: int = 150):
+    if not graph().enabled:
+        return {"enabled": False, "reason": graph().status().get("reason"), "nodes": [], "edges": []}
+    return {"enabled": True, **graph().graph(store(), project, min(max(limit, 10), 400))}
+
+
+@app.get("/facts")
+def fact_list(q: str | None = None, project: str | None = None):
+    if not facts().enabled:
+        return {"enabled": False, "reason": facts().status().get("reason"), "facts": []}
+    items = facts().search(store(), q, 15) if q and q.strip() else facts().facts(store(), project)
+    return {"enabled": True, "facts": items}
+
+
+@app.get("/facts/changes")
+def fact_changes():
+    if not facts().enabled:
+        return {"enabled": False, "reason": facts().status().get("reason"), "changes": []}
+    return {"enabled": True, "changes": facts().changes(store())}
 
 
 @app.get("/timeline")

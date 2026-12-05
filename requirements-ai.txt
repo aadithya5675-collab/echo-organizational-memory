@@ -1,0 +1,5 @@
+# Optional local AI layers (knowledge graph + temporal fact memory). Not installed in the cloud image.
+-r requirements.txt
+lightrag-hku==1.5.8
+graphiti-core[relate]==0.32.1
+relate-db==1.0.1

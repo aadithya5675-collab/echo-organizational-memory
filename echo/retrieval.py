@@ -152,8 +152,10 @@ def query_vec(text: str) -> np.ndarray | None:
 
 
 def search(store: Store, text: str, versions: dict, k: int = 8, per_version: int = 3, qvec="auto",
-           use: tuple = ("lexical", "semantic")) -> dict:
-    """Hybrid search. Returns {hits: [...], mode, timings}. Each hit: chunk + version metadata + rank signals."""
+           use: tuple = ("lexical", "semantic"), graph: list[str] | None = None) -> dict:
+    """Hybrid search. Returns {hits: [...], mode, timings}. Each hit: chunk + version metadata + rank signals.
+    `graph`: Echo chunk ids ranked by the LightRAG knowledge graph (already restricted to `versions` by the caller),
+    fused as a third list."""
     t0 = time.perf_counter()
     lex = lexical(store, text, versions) if "lexical" in use else []
     t1 = time.perf_counter()
@@ -164,7 +166,8 @@ def search(store: Store, text: str, versions: dict, k: int = 8, per_version: int
     sem = semantic(store, qvec, versions)
     t2 = time.perf_counter()
     fused: dict[str, dict] = {}
-    for name, lst in (("lexical", lex), ("semantic", sem)):
+    gl = [{"chunk_id": c} for c in (graph or [])]
+    for name, lst in (("lexical", lex), ("semantic", sem), ("graph", gl)):
         for rank, h in enumerate(lst, 1):
             f = fused.setdefault(h["chunk_id"], {"chunk_id": h["chunk_id"], "rrf": 0.0})
             f["rrf"] += 1 / (RRF_K + rank)
@@ -183,5 +186,7 @@ def search(store: Store, text: str, versions: dict, k: int = 8, per_version: int
             break
     mode = ("hybrid (BM25 + embeddings, RRF)" if sem and lex else "semantic (embeddings)" if sem else
             "lexical (BM25)" + ("" if EMBED.model is None or "semantic" not in use else " - embeddings unavailable"))
-    return {"hits": hits, "mode": mode, "lexical": len(lex), "semantic": len(sem),
+    if gl:
+        mode = mode.replace(", RRF)", " + knowledge graph, RRF)") if "RRF" in mode else mode + " + knowledge graph"
+    return {"hits": hits, "mode": mode, "lexical": len(lex), "semantic": len(sem), "graph": len(gl),
             "ms": {"lexical": round((t1 - t0) * 1000, 1), "semantic": round((t2 - t1) * 1000, 1)}}

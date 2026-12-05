@@ -73,6 +73,8 @@ def _clean_globals(monkeypatch):
     ops._HITS.clear()
     auth._fails.clear()
     monkeypatch.setattr(echo_ai, "PROVIDER", "ollama")  # AI "on"; chat itself is always replaced by FakeLLM
+    monkeypatch.setenv("ECHO_GRAPH", "0")  # the optional LightRAG / Graphiti layers never start in tests unless a test opts in
+    monkeypatch.setenv("ECHO_FACTS", "0")
     yield
     ops._HITS.clear()
     auth._fails.clear()
@@ -112,7 +114,7 @@ def api_env(tmp_path, monkeypatch, llm):
     api.STATE.clear()
     real_answer, real_scan = echo_ai.answer, discovery.scan
     monkeypatch.setattr(echo_ai, "answer", lambda q, h, hits, **kw: real_answer(q, h, hits, call=llm, **kw))
-    monkeypatch.setattr(discovery, "scan", lambda st, vid: real_scan(st, vid, call=llm))
+    monkeypatch.setattr(discovery, "scan", lambda st, vid, **kw: real_scan(st, vid, call=llm, **kw))
     auth.Users(api.DATA).add("admin", "admin-password-1", "admin")
     auth.Users(api.DATA).add("viewer", "viewer-password-1", "viewer")
     yield api

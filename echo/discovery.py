@@ -26,6 +26,10 @@ from .store import Store
 
 COS_T = float(os.environ.get("ECHO_DISCOVERY_COSINE", "0.47"))
 LEX_T = float(os.environ.get("ECHO_DISCOVERY_LEXICAL", "0.15"))
+# Knowledge-graph rescue: a record the LightRAG graph ranks in its top GRAPH_TOP for the new text may pass with a lower
+# sentence score (COS_GRAPH) — the graph links records through shared entities that sentence similarity can miss.
+COS_GRAPH = float(os.environ.get("ECHO_DISCOVERY_COSINE_GRAPH", "0.42"))
+GRAPH_TOP = 3
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
 
 CARD_SCHEMA = {
@@ -81,7 +85,7 @@ def _sentence_rows(store: Store, vids: list[str]) -> list[dict]:
             (EMBED.model or "", json.dumps(vids)))]
 
 
-def candidates(store: Store, vid: str) -> list[dict] | tuple[list[dict], dict]:
+def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
     """Older versions that pass the gate, best first, each with its matched sentence pairs; plus scan facts.
 
     Semantic (default): every sentence of the new record is compared with every sentence of eligible older records;
@@ -122,16 +126,26 @@ def candidates(store: Store, vid: str) -> list[dict] | tuple[list[dict], dict]:
         per: dict[str, list[int]] = {}
         for j, r in enumerate(hs):
             per.setdefault(r["version_id"], []).append(j)
+        graph_rank: dict[str, int] = {}
+        graph_entities: list[dict] = []
+        if kg is not None and getattr(kg, "enabled", False):
+            g = kg.query(store, "\n\n".join(c["text"] for c in new_chunks), hist, k=8)
+            for c in g.get("chunks", []):
+                graph_rank.setdefault(c["version_id"], c["rank"])
+            graph_entities = g.get("entities", [])[:8]
+            facts["mode"] += " + knowledge graph"
         for ov, js in per.items():
             js = sorted(js, key=lambda j: -best_val[j])[:2]
             score = float(np.mean([best_val[j] for j in js]))
-            if score < COS_T:
+            via_graph = graph_rank.get(ov, 99) <= GRAPH_TOP
+            if score < COS_T and not (via_graph and score >= COS_GRAPH):
                 continue
             j0 = js[0]
             nrow, hrow = ns[best_new[j0]], hs[j0]
             lex, shared = lexical(store.chunk(nrow["chunk_id"])["text"], old_chunks[hrow["chunk_id"]]["text"])
             out.append({"old_version": ov, "score": round(score, 4), "cosine": round(score, 4), "lexical": round(lex, 4),
-                        "shared_terms": shared,
+                        "shared_terms": shared, "graph_rank": graph_rank.get(ov),
+                        "graph_rescued": score < COS_T, "graph_entities": graph_entities if ov in graph_rank else [],
                         "pairs": [{"new_chunk": ns[best_new[j]]["chunk_id"], "old_chunk": hs[j]["chunk_id"],
                                    "new_sentence": ns[best_new[j]]["text"], "old_sentence": hs[j]["text"],
                                    "similarity": round(float(best_val[j]), 4)} for j in js]})
@@ -201,10 +215,10 @@ def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
     return (None if probs else card), probs
 
 
-def scan(store: Store, vid: str, call=echo_ai.chat) -> dict:
+def scan(store: Store, vid: str, call=echo_ai.chat, kg=None) -> dict:
     """Run discovery for one newly indexed version and persist cards. Returns a short summary."""
     store.set_status(vid, discovery_status="running")
-    ranked, facts = candidates(store, vid)
+    ranked, facts = candidates(store, vid, kg)
     made, rejected, per_project = 0, 0, Counter()
     for best in ranked:
         if made >= MAX_CARDS:
@@ -228,7 +242,9 @@ def scan(store: Store, vid: str, call=echo_ai.chat) -> dict:
         signals = {"score": best["score"], "cosine": best["cosine"], "lexical": best["lexical"], "shared_terms": best["shared_terms"],
                    "matched": [{k: p.get(k) for k in ("new_sentence", "old_sentence", "similarity")} for p in best["pairs"]
                                if p.get("new_sentence")],
-                   "mode": facts.get("mode"), "threshold": {"cosine": COS_T, "lexical": LEX_T}}
+                   "graph_rank": best.get("graph_rank"), "graph_rescued": best.get("graph_rescued", False),
+                   "graph_entities": [e.get("name") for e in best.get("graph_entities", [])],
+                   "mode": facts.get("mode"), "threshold": {"cosine": COS_T, "lexical": LEX_T, "cosine_with_graph": COS_GRAPH}}
         insight, mode, status = None, "retrieval-only (AI off)", "shown"
         if echo_ai.enabled():
             prompt = "\n\n".join(echo_ai.source_block(k, h) for k, h in pack.items())
