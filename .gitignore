@@ -1,0 +1,15 @@
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+data/
+.env
+.env.*
+!.env.example
+*.key
+*.sqlite
+*.sqlite-*
+demo-login.txt
+frontend/node_modules/
+frontend/dist/
+results/raw-private/

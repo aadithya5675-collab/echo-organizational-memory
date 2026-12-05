@@ -1,0 +1,7 @@
+fastapi==0.163.1
+uvicorn==0.54.0
+httpx==0.28.1
+numpy==2.5.5
+pydantic==2.14.3
+python-multipart==0.0.34
+pypdfium2==5.15.2

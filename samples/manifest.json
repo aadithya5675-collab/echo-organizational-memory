@@ -1,0 +1,22 @@
+{
+  "dataset": "Northstar Engineering (fictional) - synthetic Echo demo corpus",
+  "note": "All people, projects, figures and events are invented. Not evidence of real customers or results. live/ and eval/ files are NOT seeded.",
+  "documents": [
+    {"file": "docs/horizon-certificate-incident-2026-02.txt", "doc_key": "horizon-cert-incident", "title": "Horizon incident note: expired internal TLS certificate", "project": "Horizon", "kind": "lesson", "occurred_at": "2026-02-03", "author": "Daniel Ortiz"},
+    {"file": "docs/horizon-release-planning-2026-03.md", "doc_key": "horizon-release-planning", "title": "Horizon release 4.x planning meeting", "project": "Horizon", "kind": "meeting", "occurred_at": "2026-03-12", "author": "Priya Raman"},
+    {"file": "docs/horizon-release-4.2-retrospective-2026-04.pdf", "doc_key": "horizon-retro-4-2", "title": "Horizon release 4.2 technical retrospective", "project": "Horizon", "kind": "report", "occurred_at": "2026-04-16", "author": "Priya Raman, Daniel Ortiz"},
+    {"file": "docs/horizon-retry-decision-2026-05.md", "doc_key": "horizon-retry-decision", "title": "Decision record: bounded connection retries for Horizon", "project": "Horizon", "kind": "decision", "occurred_at": "2026-05-07", "author": "Priya Raman"},
+    {"file": "docs/horizon-stability-update-2026-06.md", "doc_key": "horizon-update-2026-06", "title": "Horizon project update - June 2026", "project": "Horizon", "kind": "update", "occurred_at": "2026-06-18", "author": "Daniel Ortiz"},
+    {"file": "docs/orion-disk-lesson-2026-03.md", "doc_key": "orion-disk-lesson", "title": "Orion lesson learned: build agents ran out of disk", "project": "Orion", "kind": "lesson", "occurred_at": "2026-03-19", "author": "Tomas Novak"},
+    {"file": "docs/orion-warehouse-decision-2026-04.md", "doc_key": "orion-batch-decision", "title": "Orion decision: nightly batch loads instead of streaming", "project": "Orion", "kind": "decision", "occurred_at": "2026-04-28", "author": "Tomas Novak"},
+    {"file": "docs/orion-feature-flag-lesson-2026-06.md", "doc_key": "orion-flag-lesson", "title": "Orion lesson learned: forgotten feature flag sent duplicate emails", "project": "Orion", "kind": "lesson", "occurred_at": "2026-06-11", "author": "Tomas Novak"},
+    {"file": "docs/atlas-timezone-lesson-2026-05.md", "doc_key": "atlas-timezone-lesson", "title": "Atlas lesson learned: month-end report showed the wrong day", "project": "Atlas", "kind": "lesson", "occurred_at": "2026-05-04", "author": "Sofia Mendes"},
+    {"file": "docs/atlas-status-cadence-v1-2026-07.md", "doc_key": "atlas-status-cadence", "title": "Atlas status reporting cadence", "project": "Atlas", "kind": "decision", "occurred_at": "2026-07-09", "author": "Sofia Mendes"},
+    {"file": "docs/atlas-procurement-email-2026-08.txt", "doc_key": "atlas-laptops-email", "title": "Re: Atlas analyst laptops", "project": "Atlas", "kind": "email", "occurred_at": "2026-08-14", "author": "Ravi Kumar", "note": "Contains a planted instruction-like line for the prompt-injection test."},
+    {"file": "docs/atlas-retention-review-2026-09.md", "doc_key": "atlas-retention-review", "title": "Atlas data retention compliance review", "project": "Atlas", "kind": "report", "occurred_at": "2026-09-22", "author": "Hannah Brooks"},
+    {"file": "docs/atlas-steering-meeting-2026-09.md", "doc_key": "atlas-steering-2026-09", "title": "Atlas steering committee - 30 September 2026", "project": "Atlas", "kind": "meeting", "occurred_at": "2026-09-30", "author": "Sofia Mendes"},
+    {"file": "docs/atlas-status-cadence-v2-2026-10.md", "version_of": "atlas-status-cadence", "title": "Atlas status reporting cadence", "project": "Atlas", "kind": "decision", "occurred_at": "2026-10-02", "author": "Sofia Mendes", "note": "Supersedes the 9 July 2026 cadence."},
+    {"file": "docs/nova-kickoff-2026-09.md", "doc_key": "nova-kickoff", "title": "Nova project kickoff", "project": "Nova", "kind": "meeting", "occurred_at": "2026-09-15", "author": "Leila Haddad"},
+    {"file": "docs/nova-update-2026-11.md", "doc_key": "nova-update-2026-11", "title": "Nova project update - November 2026", "project": "Nova", "kind": "update", "occurred_at": "2026-11-20", "author": "Leila Haddad"}
+  ]
+}

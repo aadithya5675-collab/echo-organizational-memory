@@ -1,0 +1,13 @@
+Horizon incident note: expired internal TLS certificate
+Northstar Engineering (fictional company). Synthetic demo document.
+Date: 3 February 2026. Author: Daniel Ortiz. Kind: lesson learned.
+
+What happened: from 09:10 to 11:45 every call from the Horizon API to the internal notification gateway failed with TLS handshake errors. Customers saw "notification could not be sent".
+
+Root cause: the gateway's internal TLS certificate expired on 3 February. It had been issued manually a year earlier and nobody owned its renewal. Our monitoring checked that the gateway answered, not that its certificate was valid.
+
+What we tried: restarting the gateway did not help. Rolling back the API release did not help either, because nothing in the release had changed.
+
+Fix: we issued a new certificate and moved all internal certificates to automatic renewal.
+
+Lesson: every certificate needs an owner and an expiry alert 30 days before it ends. Handshake failures that start at a round time on a day with no deployment usually point at an expired certificate.
