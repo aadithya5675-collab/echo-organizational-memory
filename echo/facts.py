@@ -13,6 +13,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 from .ingest import withhold_instructions
+from .ops import atomic_write
 
 GROUP = "main"
 OLLAMA = os.environ.get("ECHO_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
@@ -96,7 +97,7 @@ class FactMemory:
 
     def _save_map(self, m: dict):
         self.root.mkdir(parents=True, exist_ok=True)
-        self._map_path.write_text(json.dumps(m), encoding="utf-8")
+        atomic_write(self._map_path, json.dumps(m))
 
     # ---------- graph reads (overridable in tests) ----------
     @staticmethod
@@ -153,16 +154,21 @@ class FactMemory:
         if not self.enabled:
             return "off"
         try:
-            v = store.version(vid)
-            body = "\n\n".join(withhold_instructions(c["text"]) if c["flagged"] else c["text"] for c in store.chunks_of(vid))
-            day = v["occurred_at"] or v["created_at"]
-            ref = datetime.fromisoformat(day[:10]).replace(tzinfo=timezone.utc) if v["occurred_at"] else datetime.fromisoformat(day)
-            if ref.tzinfo is None:
-                ref = ref.replace(tzinfo=timezone.utc)
             with self._wlock:
+                m = self._map()
+                if vid in m.values():
+                    return "done"
+                v = store.version(vid)
+                chunks = store.chunks_of(vid)
+                if not chunks:
+                    return "failed"
+                body = "\n\n".join(withhold_instructions(c["text"]) if c["flagged"] else c["text"] for c in chunks)
+                day = v["occurred_at"] or v["created_at"]
+                ref = datetime.fromisoformat(day)
+                if ref.tzinfo is None:
+                    ref = ref.replace(tzinfo=timezone.utc)
                 uuid = self._run(self._a_add(name=vid, episode_body=body, reference_time=ref,
                                              source_description=f"{v['project']} · {v['title']} · v{v['n']}"), WRITE_TIMEOUT)
-                m = self._map()
                 m[uuid] = vid
                 self._save_map(m)
             return "done"
@@ -209,11 +215,14 @@ class FactMemory:
     def _public(fs):
         return [{k: v for k, v in f.items() if not k.startswith("_")} for f in fs]
 
-    def search(self, store, query: str, k: int = 10) -> list[dict]:
+    def search(self, store, query: str, k: int = 10, project: str | None = None) -> list[dict]:
         if not self.enabled:
             return []
         try:
-            return self._public(self._shape(store, self._run(self._a_search(query, k), READ_TIMEOUT)))
+            matches = self._shape(store, self._run(self._a_search(query, k), READ_TIMEOUT))
+            if project:
+                matches = [f for f in matches if project in f["_projects"]]
+            return self._public(matches)
         except Exception as e:
             self._fail(e)
             return []

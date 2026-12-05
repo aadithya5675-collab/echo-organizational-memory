@@ -41,6 +41,8 @@ def test_add_version_builds_episode(store, tmp_path):
     assert kw["reference_time"] == datetime(2026, 7, 9, tzinfo=timezone.utc)
     assert kw["source_description"] == "Horizon · Cadence · v1"
     assert fm._map() == {"ep1": v["id"]}
+    assert fm.add_version(store, v["id"]) == "done"
+    assert len(fm.added) == 1
     fm.remove_version(v["id"])
     assert fm.removed == ["ep1"] and fm._map() == {}
     fm.close()
@@ -69,11 +71,12 @@ def test_errors_and_disabled(store, tmp_path):
 
 def test_source_mapping_and_filtering(store, tmp_path):
     a = add(store, "a", "Atlas weekly.", occurred="2026-07-09")
-    b = add(store, "b", "Atlas fortnightly.", occurred="2026-10-02")
+    b = add(store, "b", "Atlas fortnightly.", project="Atlas", occurred="2026-10-02")
     fm = Stub(tmp_path / "f", [raw("1", "f1", ["e1", "e2"]), raw("2", "f2", ["e2"]), raw("3", "f3", ["gone"])])
     fm._save_map({"e1": a["id"], "e2": b["id"], "gone": "deadbeef"})
     got = {f["id"]: f for f in fm.search(store, "q")}
     assert got["1"]["source_versions"] == [a["id"], b["id"]] and set(got) == {"1", "2"}
+    assert [f["id"] for f in fm.search(store, "q", project="Horizon")] == ["1"]
     store.archive(b["doc_id"])
     got = {f["id"]: f for f in fm.facts(store)}
     assert set(got) == {"1"} and got["1"]["source_versions"] == [a["id"]]

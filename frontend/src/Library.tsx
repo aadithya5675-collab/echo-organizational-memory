@@ -14,8 +14,8 @@ import { Changes } from './Changes.tsx'
 import { DiscoveryCard, ScanProgress } from './Discovery.tsx'
 import { PasteForm, UploadForm } from './Ingest.tsx'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { ArrowLeft, FilePlus2, FolderOpen, Search, Trash2, Upload, ClipboardPaste } from 'lucide-react'
-import { Banner, Button, Card, Chip, EmptyState, Field, Loading, Modal, OutcomeBadge, PageIntro, Tabs, eyebrow, focusRing, input, linkBtn, mono, muted, useLoad } from './ui.tsx'
+import { ArrowLeft, ChevronRight, FilePlus2, FileText, FolderOpen, Search, Trash2, Upload, ClipboardPaste } from 'lucide-react'
+import { Banner, Button, Card, Chip, EmptyState, Field, Loading, Modal, OutcomeBadge, Tabs, eyebrow, focusRing, input, linkBtn, mono, muted, useLoad } from './ui.tsx'
 
 interface Props {
   status: Status | undefined
@@ -377,11 +377,12 @@ export default function Library(p: Props) {
   const [kind, setKind] = useState('')
   const [text, setText] = useState('')
   const [archived, setArchived] = useState(false)
+  const [sort, setSort] = useState<'event' | 'added' | 'name'>('event')
   const [open, setOpen] = useState<string | null>(null)
   const [adding, setAdding] = useState<'' | 'upload' | 'paste'>('')
   const { data, error, loading, reload } = useLoad(
-    () => api.documents(project || undefined, kind || undefined, archived),
-    [project, kind, archived],
+    () => api.documents(undefined, undefined, archived),
+    [archived],
   )
   const changed = () => {
     reload()
@@ -389,73 +390,106 @@ export default function Library(p: Props) {
   }
   if (open) return <DocView {...p} id={open} onBack={() => { setOpen(null); changed() }} />
 
-  const rows: DocRow[] = (data ?? []).filter((d) => d.title.toLowerCase().includes(text.toLowerCase()))
-  const openBtn = `cursor-pointer rounded text-left font-semibold text-accent hover:underline ${focusRing}`
+  const query = text.trim().toLocaleLowerCase()
+  const documents = (data ?? []).filter((d) => Boolean(d.archived) === archived)
+  const projects = [...new Set(archived ? documents.map((d) => d.project) : p.status?.project_names ?? documents.map((d) => d.project))]
+  const filters = Boolean(project || kind || query)
+  const clearFilters = () => { setProject(''); setKind(''); setText('') }
+  const rows: DocRow[] = documents.filter((d) => (!project || d.project === project) && (!kind || d.kind === kind)
+    && (!query || [d.title, d.project, d.author ?? ''].some((field) => field.toLocaleLowerCase().includes(query))))
+  if (sort === 'name') rows.sort((a, b) => a.title.localeCompare(b.title))
+  if (sort === 'added') rows.sort((a, b) => b.created_at.localeCompare(a.created_at))
+  const openBtn = `rounded text-left font-semibold break-words text-fg hover:text-accent hover:underline ${focusRing}`
   return (
     <div className="space-y-5">
-      <PageIntro>Every document is kept as immutable versions; new content never overwrites the old.</PageIntro>
-      <Card aria-label="Library toolbar" className="space-y-4">
-        <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1fr_11rem_11rem_auto] lg:items-end">
-          <Field label="Search titles">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-surface p-1" role="group" aria-label="Document visibility">
+          {(['Active', 'Archived'] as const).map((label) => {
+            const selected = archived === (label === 'Archived')
+            return (
+              <Button key={label} size="sm" variant="ghost" aria-pressed={selected} className={selected ? '!bg-info-bg !text-info-fg' : ''}
+                onClick={() => { if (!selected) { setArchived(!archived); clearFilters() } }}>
+                {label}
+              </Button>
+            )
+          })}
+        </div>
+        {p.admin && (
+          <div className="flex flex-wrap gap-2">
+            <Button variant={adding === 'paste' ? 'primary' : 'secondary'} aria-expanded={adding === 'paste'} onClick={() => setAdding(adding === 'paste' ? '' : 'paste')}>
+              <FilePlus2 size={16} aria-hidden="true" /> Paste text
+            </Button>
+            <Button variant="primary" aria-expanded={adding === 'upload'} onClick={() => setAdding(adding === 'upload' ? '' : 'upload')}>
+              <Upload size={16} aria-hidden="true" /> Upload files
+            </Button>
+          </div>
+        )}
+      </div>
+      {p.admin && adding && (
+        <Card aria-label="Add documents">
+          {adding === 'upload'
+            ? <UploadForm {...p} heading="Upload documents" onChanged={changed} />
+            : <PasteForm {...p} heading="Add pasted text" onChanged={changed} defaultKind="other" />}
+        </Card>
+      )}
+      <Card aria-label="Library filters" className="space-y-3">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(14rem,1fr)_minmax(8rem,10rem)_minmax(8rem,10rem)_minmax(8rem,10rem)]">
+          <Field label="Find documents">
             <span className="relative block">
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-muted" />
-              <input className={`${input} pl-9`} value={text} onChange={(e) => setText(e.target.value)} />
+              <input type="search" className={`${input} pl-9`} value={text} placeholder="Title, project or author" onChange={(e) => setText(e.target.value)} />
             </span>
           </Field>
           <Field label="Project">
             <select className={input} value={project} onChange={(e) => setProject(e.target.value)}>
-              <option value="">All</option>
-              {p.status?.project_names.map((n) => (
+              <option value="">All projects</option>
+              {projects.map((n) => (
                 <option key={n}>{n}</option>
               ))}
             </select>
           </Field>
           <Field label="Kind">
             <select className={input} value={kind} onChange={(e) => setKind(e.target.value)}>
-              <option value="">All</option>
+              <option value="">All kinds</option>
               {p.status?.kinds.map((k) => (
                 <option key={k}>{k}</option>
               ))}
             </select>
           </Field>
-          <label className="flex min-h-11 items-center gap-2 text-sm lg:min-h-9">
-            <input type="checkbox" className="h-4 w-4 accent-primary" checked={archived} onChange={(e) => setArchived(e.target.checked)} />
-            Show archived
-          </label>
+          <Field label="Sort by">
+            <select className={input} value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+              <option value="event">Newest event date</option>
+              <option value="added">Recently added</option>
+              <option value="name">Title A–Z</option>
+            </select>
+          </Field>
         </div>
-        {p.admin && (
-          <div className="flex flex-wrap gap-2 border-t border-line pt-4">
-            <Button variant={adding === 'upload' ? 'primary' : 'secondary'} aria-expanded={adding === 'upload'} onClick={() => setAdding(adding === 'upload' ? '' : 'upload')}>
-              <Upload size={16} aria-hidden="true" /> Upload files
-            </Button>
-            <Button variant={adding === 'paste' ? 'primary' : 'secondary'} aria-expanded={adding === 'paste'} onClick={() => setAdding(adding === 'paste' ? '' : 'paste')}>
-              <FilePlus2 size={16} aria-hidden="true" /> Paste text
-            </Button>
-          </div>
-        )}
       </Card>
-      {p.admin && adding && (
-        <Card aria-label="Add documents">
-          {adding === 'upload' ? <UploadForm {...p} onChanged={changed} /> : <PasteForm {...p} onChanged={changed} defaultKind="other" />}
-        </Card>
-      )}
       <section aria-label="Documents" className="space-y-3">
         {error && <Banner tone="error">{error}</Banner>}
-        {loading && !data && <Loading label="Loading documents…" />}
-        {!loading && rows.length === 0 && (
-          <EmptyState icon={FolderOpen} title="No documents match.">
-            Adjust the search or filters{p.admin ? ', or add a document with Upload files or Paste text' : ''}.
+        {loading && documents.length === 0 && <Loading label="Loading documents…" />}
+        {data && (!loading || documents.length > 0) && (
+          <div className="flex min-h-9 flex-wrap items-center justify-between gap-2">
+            <p role="status" className="text-sm text-muted">
+              {filters ? `${rows.length} of ${documents.length} documents` : `${documents.length} ${documents.length === 1 ? 'document' : 'documents'}`}
+            </p>
+            {filters && <Button variant="ghost" size="sm" onClick={clearFilters}>Clear filters</Button>}
+          </div>
+        )}
+        {!loading && !error && rows.length === 0 && (
+          <EmptyState icon={FolderOpen} title={filters ? 'No documents match' : archived ? 'No archived documents' : 'Your library is empty'}>
+            {filters ? 'Try a different title, project, or author.' : archived ? 'Documents you archive will appear here.' : 'Upload a file or paste text to start building the library.'}
           </EmptyState>
         )}
         {rows.length > 0 && (
           <>
             <div className="hidden overflow-x-auto rounded-xl border border-line bg-surface shadow-sm md:block" aria-busy={loading}>
-              <table className="w-full min-w-[40rem] text-left text-sm">
+              <table className="w-full min-w-[38rem] text-left text-sm">
                 <caption className="sr-only">Documents in the library</caption>
                 <thead className="bg-subtle text-xs text-muted uppercase">
                   <tr>
-                    {['Title', 'Project', 'Kind', 'Event date', 'Version', 'Passages', 'Embeddings'].map((h) => (
-                      <th key={h} scope="col" className="px-3 py-2.5 font-semibold">
+                    {['Document', 'Project', 'Event date', 'Version', 'Embeddings'].map((h) => (
+                      <th key={h} scope="col" className="px-4 py-3 font-semibold">
                         {h}
                       </th>
                     ))}
@@ -464,19 +498,21 @@ export default function Library(p: Props) {
                 <tbody>
                   {rows.map((d) => (
                     <tr key={d.id} className="border-t border-line transition-colors duration-150 hover:bg-subtle/60">
-                      <td className="px-3 py-2.5">
-                        <button type="button" className={openBtn} onClick={() => setOpen(d.doc_id)}>
-                          {d.title}
-                        </button>
+                      <td className="px-4 py-3">
+                        <div className="flex items-center gap-3">
+                          <span className="shrink-0 rounded-lg bg-subtle p-2 text-accent"><FileText size={17} aria-hidden="true" /></span>
+                          <div>
+                            <button type="button" className={openBtn} onClick={() => setOpen(d.doc_id)}>{d.title}</button>
+                            <p className="mt-0.5 text-xs text-muted"><span className="capitalize">{d.kind}</span> · {d.chunks} {d.chunks === 1 ? 'passage' : 'passages'}</p>
+                          </div>
+                        </div>
                       </td>
-                      <td className="px-3 py-2.5">{d.project}</td>
-                      <td className="px-3 py-2.5">{d.kind}</td>
-                      <td className={`px-3 py-2.5 whitespace-nowrap ${mono}`}>{d.occurred_at ?? '—'}</td>
-                      <td className={`px-3 py-2.5 whitespace-nowrap ${mono}`}>
-                        {d.n} of {d.versions}
+                      <td className="px-4 py-3">{d.project}</td>
+                      <td className={`px-4 py-3 whitespace-nowrap ${mono}`}>{d.occurred_at ?? 'Undated'}</td>
+                      <td className="px-4 py-3 whitespace-nowrap">
+                        <Chip>v{d.n}{d.versions > 1 && ` of ${d.versions}`}</Chip>
                       </td>
-                      <td className={`px-3 py-2.5 ${mono}`}>{d.chunks}</td>
-                      <td className="px-3 py-2.5">{d.embed_status}</td>
+                      <td className="px-4 py-3 capitalize text-muted">{d.embed_status === 'done' ? 'Indexed' : d.embed_status}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -485,14 +521,14 @@ export default function Library(p: Props) {
             <ul className="space-y-3 md:hidden">
               {rows.map((d) => (
                 <li key={d.id} className="rounded-xl border border-line bg-surface p-4 shadow-sm">
-                  <button type="button" className={`${openBtn} min-h-11 break-words`} onClick={() => setOpen(d.doc_id)}>
-                    {d.title}
+                  <button type="button" className={`${openBtn} flex min-h-11 w-full items-center justify-between gap-3`} onClick={() => setOpen(d.doc_id)}>
+                    {d.title} <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-accent" />
                   </button>
                   <p className={`mt-1 text-sm ${muted}`}>
-                    {d.project} · {d.kind} · <span className="font-mono">{d.occurred_at ?? '—'}</span>
+                    {d.project} · <span className="capitalize">{d.kind}</span> · <span className="font-mono">{d.occurred_at ?? 'Undated'}</span>
                   </p>
                   <p className={`mt-1 text-xs ${muted}`}>
-                    version <span className="font-mono">{d.n} of {d.versions}</span> · <span className="font-mono">{d.chunks}</span> passages · embeddings {d.embed_status}
+                    v{d.n} · {d.chunks} {d.chunks === 1 ? 'passage' : 'passages'} · {d.embed_status === 'done' ? 'Embeddings indexed' : `Embeddings ${d.embed_status}`}
                   </p>
                 </li>
               ))}

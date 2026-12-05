@@ -66,7 +66,7 @@ async function req<T>(path: string, { method = 'GET', json, form }: Opts = {}): 
     } catch {
       /* keep the generic message */
     }
-    if (res.status === 401 && path !== '/auth/login') {
+    if (res.status === 401 && path !== '/auth/login' && session && getSession()?.token === session.token) {
       clearSession()
       onUnauthorized()
     }
@@ -299,6 +299,7 @@ export interface Discovery {
     graph_entities?: string[]
     cosine: number | null
     lexical: number | null
+    lexical_method?: string | null
     shared_terms: string[]
     matched: { new_sentence: string; old_sentence: string; similarity: number }[]
     mode: string | null
@@ -309,7 +310,7 @@ export interface Discovery {
   sources: DiscoverySource[]
   insight: Insight | null
   mode: string
-  status: 'shown' | 'rejected'
+  status: 'shown' | 'rejected' | 'superseded'
   feedback: string | null
   new: VersionInfo
   old: VersionInfo

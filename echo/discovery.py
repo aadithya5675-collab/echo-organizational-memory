@@ -20,12 +20,12 @@ from collections import Counter
 
 import numpy as np
 
-from . import ai as echo_ai
+from . import ai as echo_ai, lexical_discovery
 from .retrieval import EMBED, terms
 from .store import Store
 
 COS_T = float(os.environ.get("ECHO_DISCOVERY_COSINE", "0.47"))
-LEX_T = float(os.environ.get("ECHO_DISCOVERY_LEXICAL", "0.15"))
+LEX_T = float(os.environ.get("ECHO_DISCOVERY_LEXICAL", "0.17"))
 # Knowledge-graph rescue: a record the LightRAG graph ranks in its top GRAPH_TOP for the new text may pass with a lower
 # sentence score (COS_GRAPH) — the graph links records through shared entities that sentence similarity can miss.
 COS_GRAPH = float(os.environ.get("ECHO_DISCOVERY_COSINE_GRAPH", "0.42"))
@@ -76,15 +76,6 @@ Otherwise fill every field from the excerpts only:
 - suggestion: one concrete thing to check or ask, phrased as a suggestion to investigate, not an order."""
 
 
-def _idf(store: Store, versions: dict) -> tuple[dict, int]:
-    df, n = Counter(), 0
-    with store.conn() as c:
-        for r in c.execute("SELECT text FROM chunks WHERE version_id IN (SELECT value FROM json_each(?))", (json.dumps(list(versions)),)):
-            df.update(set(terms(r["text"])))
-            n += 1
-    return df, n
-
-
 def _sentence_rows(store: Store, vids: list[str]) -> list[dict]:
     with store.conn() as c:
         return [dict(r) for r in c.execute(
@@ -99,8 +90,8 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
     Semantic (default): every sentence of the new record is compared with every sentence of eligible older records;
     each older sentence keeps its best match, and a version's score is the mean of its two best sentence matches
     (one strong sentence alone is not enough unless the record is that short). Calibrated on the development split:
-    unrelated notes <= 0.40, related >= 0.55 -> COS_T 0.47. Lexical fallback (no embeddings): IDF-weighted share of
-    the new chunk's terms found in an old chunk (development split: related >= 0.18 for 2 of 3, unrelated <= 0.10)."""
+    unrelated notes <= 0.40, related >= 0.55 -> COS_T 0.47. When embeddings are unavailable, corroborate shared
+    terms across the documents with one or two matching sentences and use the lexical threshold instead."""
     new = store.version(vid)
     ref = new["occurred_at"] or new["created_at"][:10]
     hist = store.eligible(exclude_project=new["project"], before=ref)
@@ -109,21 +100,18 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
     if not hist:
         facts["mode"] = "no older records from other projects"
         return [], facts
-    old_chunks = {}
     with store.conn() as c:
-        for r in c.execute("SELECT id, version_id, text FROM chunks WHERE version_id IN (SELECT value FROM json_each(?))",
-                           (json.dumps(list(hist)),)):
-            old_chunks[r["id"]] = dict(r)
-    new_chunks = store.chunks_of(vid)[:MAX_NEW_CHUNKS]
-    df, n = _idf(store, {**hist, vid: None})
-    idf = lambda t: math.log((n + 1) / (df.get(t, 0) + 1)) + 1  # noqa: E731
+        rows = c.execute("SELECT id, version_id, text FROM chunks WHERE version_id IN (SELECT value FROM json_each(?))",
+                         (json.dumps(list(hist)),)).fetchall()
+    all_new_chunks = store.chunks_of(vid)
+    new_chunks = all_new_chunks[:MAX_NEW_CHUNKS]
 
-    def lexical(new_text: str, old_text: str) -> tuple[float, list[str]]:
-        nt = set(terms(new_text))
-        shared = nt & set(terms(old_text))
-        return sum(idf(t) for t in shared) / (sum(idf(t) for t in nt) or 1), sorted(shared, key=lambda t: -idf(t))[:8]
-
-    ns, hs = _sentence_rows(store, [vid]), _sentence_rows(store, list(hist))
+    ns = _sentence_rows(store, [vid])
+    hs = _sentence_rows(store, list(hist)) if ns else []
+    if ns and hs:
+        size = len(ns[0]["emb"])
+        ns = [r for r in ns if len(r["emb"]) == size]
+        hs = [r for r in hs if len(r["emb"]) == size]
     out = []
     mem_rank: dict[str, int] = {}
     if MEMORY_RECALL:
@@ -133,12 +121,23 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
         mem_rank = {ov: i for i, ov in enumerate(store.memory_search(q, hist, MEM_TOP), 1)}
         if mem_rank:
             facts["memory_recall"] = len(mem_rank)
-    if ns and hs and len(ns[0]["emb"]) == len(hs[0]["emb"]):
+    if ns and hs:
+        chunk_terms = {r["id"]: set(terms(r["text"])) for r in rows + all_new_chunks}
+        df = Counter(t for ts in chunk_terms.values() for t in ts)
+        idf = {t: math.log((len(chunk_terms) + 1) / (count + 1)) + 1 for t, count in df.items()}
         facts["mode"] = "semantic (sentence embeddings)"
         S = np.frombuffer(b"".join(r["emb"] for r in ns), dtype=np.float32).reshape(len(ns), -1)
-        H = np.frombuffer(b"".join(r["emb"] for r in hs), dtype=np.float32).reshape(len(hs), -1)
-        sim = S @ H.T
-        best_new, best_val = sim.argmax(axis=0), sim.max(axis=0)
+        best_new = np.empty(len(hs), dtype=np.intp)
+        best_val = np.empty(len(hs), dtype=np.float32)
+        # Bound the similarity matrix as the history library grows.
+        for start in range(0, len(hs), 1024):
+            batch = hs[start:start + 1024]
+            H = np.frombuffer(b"".join(r["emb"] for r in batch), dtype=np.float32).reshape(len(batch), -1)
+            sim = S @ H.T
+            columns = np.arange(len(batch))
+            matches = sim.argmax(axis=0)
+            best_new[start:start + len(batch)] = matches
+            best_val[start:start + len(batch)] = sim[matches, columns]
         per: dict[str, list[int]] = {}
         for j, r in enumerate(hs):
             per.setdefault(r["version_id"], []).append(j)
@@ -159,9 +158,12 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
                 continue
             j0 = js[0]
             nrow, hrow = ns[best_new[j0]], hs[j0]
-            lex, shared = lexical(store.chunk(nrow["chunk_id"])["text"], old_chunks[hrow["chunk_id"]]["text"])
+            nt = chunk_terms.get(nrow["chunk_id"], set())
+            shared = nt & chunk_terms.get(hrow["chunk_id"], set())
+            lex = sum(idf[t] for t in shared) / (sum(idf[t] for t in nt) or 1)
             out.append({"old_version": ov, "score": round(score, 4), "cosine": round(score, 4), "lexical": round(lex, 4),
-                        "shared_terms": shared, "graph_rank": graph_rank.get(ov), "memory_rank": mem_rank.get(ov),
+                        "shared_terms": sorted(shared, key=lambda t: (-idf[t], t))[:8],
+                        "graph_rank": graph_rank.get(ov), "memory_rank": mem_rank.get(ov),
                         "memory_recalled": score < COS_T and via_memory,
                         "graph_rescued": score < COS_T and via_graph, "graph_entities": graph_entities if ov in graph_rank else [],
                         "pairs": [{"new_chunk": ns[best_new[j]]["chunk_id"], "old_chunk": hs[j]["chunk_id"],
@@ -169,18 +171,20 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
                                    "similarity": round(float(best_val[j]), 4)} for j in js]})
     else:
         facts["mode"] = "lexical only (no embeddings)"
-        best: dict[str, dict] = {}
-        for ch in new_chunks:
-            for oid, oc in old_chunks.items():
-                lex, shared = lexical(ch["text"], oc["text"])
-                passes = lex >= LEX_T or oc["version_id"] in mem_rank  # memory can recall what shared words miss
-                if passes and lex > best.get(oc["version_id"], {}).get("score", -1):
-                    best[oc["version_id"]] = {"old_version": oc["version_id"], "score": round(lex, 4), "cosine": None,
-                                              "lexical": round(lex, 4), "shared_terms": shared,
-                                              "memory_rank": mem_rank.get(oc["version_id"]),
-                                              "memory_recalled": lex < LEX_T,
-                                              "pairs": [{"new_chunk": ch["id"], "old_chunk": oid}]}
-        out = list(best.values())
+        facts["lexical_method"] = lexical_discovery.METHOD
+        ranked = lexical_discovery.rank(new_chunks, rows)
+        memory_judged = mem_rank if echo_ai.enabled() else {}
+        if memory_judged and new_chunks:
+            for ch in rows:
+                ov = ch["version_id"]
+                if ov in memory_judged and ov not in ranked:
+                    ranked[ov] = {"score": 0, "shared_terms": [],
+                                  "pairs": [{"new_chunk": new_chunks[0]["id"], "old_chunk": ch["id"]}]}
+        for ov, result in ranked.items():
+            lex = result["score"]
+            if lex >= LEX_T or ov in memory_judged:
+                out.append({**result, "old_version": ov, "score": round(lex, 4), "cosine": None,
+                            "lexical": round(lex, 4), "memory_rank": mem_rank.get(ov), "memory_recalled": lex < LEX_T})
     out.sort(key=lambda p: -p["score"])
     return out, facts
 
@@ -243,8 +247,10 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
     from .policy import examples_block
     system = CARD_SYSTEM + examples_block(policy)  # worked examples of the procedure, never evidence
     made, rejected, per_project = 0, 0, Counter()
+    selected: list[str] = []
+    lexical = facts.get("lexical_method") is not None
     for best in ranked:
-        if made >= MAX_CARDS:
+        if len(selected) >= MAX_CARDS:
             break
         old_vid = best["old_version"]
         old = store.version(old_vid)
@@ -263,6 +269,7 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
                     "title": h["version"]["title"], "project": h["version"]["project"], "kind": h["version"]["kind"],
                     "occurred_at": h["version"]["occurred_at"], "loc": h["loc"], "text": h["text"]} for k, h in pack.items()]
         signals = {"score": best["score"], "cosine": best["cosine"], "lexical": best["lexical"], "shared_terms": best["shared_terms"],
+                   "lexical_method": facts.get("lexical_method"),
                    "matched": [{k: p.get(k) for k in ("new_sentence", "old_sentence", "similarity")} for p in best["pairs"]
                                if p.get("new_sentence")],
                    "graph_rank": best.get("graph_rank"), "graph_rescued": best.get("graph_rescued", False),
@@ -289,17 +296,23 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
                     insight, mode = {**card, "meta": meta}, f"AI explained ({meta['model']})"
             except echo_ai.AIError as e:
                 mode = f"retrieval-only ({e})"
+        if lexical and best["memory_recalled"] and status == "shown" and insight is None:
+            continue  # memory-only candidates need the AI verdict before Echo can show them
         saved = store.save_discovery({"new_version": vid, "old_version": old_vid, "score": best["score"], "signals": signals,
                                       "sources": sources, "insight": insight, "mode": mode, "status": status})
-        if status == "shown" and saved:
-            made += 1
+        if status == "shown":
+            selected.append(old_vid)
+            made += int(saved)
             per_project[old["project"]] += 1
         elif status == "rejected":
             rejected += 1
-    note = (f"{made} card(s); {rejected} candidate(s) judged unrelated; {len(ranked)} older record(s) passed the "
+    if lexical or not EMBED.model:
+        store.supersede_lexical_matches(vid, selected)
+    available = len(store.discoveries(new_version=vid))
+    note = (f"{available} card(s); {rejected} candidate(s) judged unrelated; {len(ranked)} older record(s) passed the "
             f"similarity gate; {facts.get('mode', 'no history')}; compared against records dated before "
             f"{facts['reference_date']} ({facts['dated_from']}).")
-    if not made:
+    if not available:
         note = "No sufficiently supported connection to older records. " + note
     store.set_status(vid, discovery_status="done", discovery_note=note)
     return {"cards": made, "rejected": rejected, "candidates": len(ranked), **facts, "note": note}

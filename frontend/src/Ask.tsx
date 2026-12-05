@@ -1,8 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { api, errorMessage, type AskResponse, type AskSource, type Claim, type Status } from './echoApi.ts'
+import { api, errorMessage, type AskBody, type AskResponse, type AskSource, type Claim, type Status } from './echoApi.ts'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { ChevronDown, MessageSquare, RotateCcw, SendHorizontal } from 'lucide-react'
-import { Banner, Button, Card, Chip, EmptyState, Field, Loading, PageIntro, citeBtn, input, mono, muted } from './ui.tsx'
+import { ArrowUpRight, ChevronDown, MessageSquare, RotateCcw, SendHorizontal, SlidersHorizontal } from 'lucide-react'
+import { Banner, Button, Card, Chip, Field, Loading, citeBtn, focusRing, input, mono, muted } from './ui.tsx'
 
 export const BRIEF_QUESTION =
   'Give a brief of this project: its goals, key decisions with their reasons, failed attempts and lessons, and open questions.'
@@ -136,25 +136,26 @@ export function AnswerView({
           </ul>
         </details>
       )}
-      <p className={`${mono} text-xs ${muted}`}>
-        {res.generated && res.generation.model
-          ? `${res.generation.provider} · ${res.generation.model}`
-          : 'no AI text'}{' '}
-        · {res.ms.total} ms (retrieval {res.ms.retrieval} ms) · {res.retrieval.mode} · scope: {res.retrieval.scope}
-      </p>
+      <details className={`text-xs ${muted}`}>
+        <summary className="w-fit rounded py-1 font-medium">Search details</summary>
+        <p className={`mt-1 ${mono}`}>
+          {res.retrieval.scope} · {res.retrieval.mode} · {res.ms.total} ms
+          {res.generated && res.generation.model && ` · ${res.generation.provider} · ${res.generation.model}`}
+        </p>
+      </details>
     </div>
   )
 }
 
 const STARTERS = [
-  'What did Horizon try during the April incident, and what did they decide about retries?',
-  'How often does Atlas send written status reports now, and what was it originally?',
-  'Who approved the Atlas analyst laptops?',
-]
+  ['Investigate an incident', 'What did Horizon try during the April incident, and what did they decide about retries?'],
+  ['Compare a decision over time', 'How often does Atlas send written status reports now, and what was it originally?'],
+  ['Find an approval', 'Who approved the Atlas analyst laptops?'],
+] as const
 
 interface Turn {
   label: string
-  question: string
+  request: AskBody
   res?: AskResponse
   error?: string
 }
@@ -168,35 +169,42 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
   const [useGraph, setUseGraph] = useState(false)
   const [hist, setHist] = useState<'auto' | 'on' | 'off'>('auto')
   const end = useRef<HTMLDivElement>(null)
+  const scope = useRef<HTMLDetailsElement>(null)
   useEffect(() => {
-    end.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' })
+    if (turns.length) end.current?.scrollIntoView({ block: 'nearest' })
   }, [turns])
 
-  const send = async (question: string, label = question) => {
-    const text = question.trim()
-    if (!text || busy) return
-    const history = turns
-      .filter((t) => t.res)
-      .slice(-3)
-      .map((t) => ({ q: t.question.slice(0, 600), a: t.res!.claims.map((c) => c.text).join(' ').slice(0, 1200) || undefined }))
+  const run = async (request: AskBody, index: number) => {
     setBusy(true)
-    setQ('')
-    setTurns((t) => [...t, { label, question: text }])
+    setTurns((previous) => previous.map((turn, i) => i === index ? { ...turn, error: undefined } : turn))
     try {
-      const res = await api.ask({
-        question: text,
-        history,
-        project: project || undefined,
-        as_of: asOf || undefined,
-        include_history: hist === 'auto' ? undefined : hist === 'on',
-        use_graph: useGraph,
-      })
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, res } : x)))
+      const res = await api.ask(request)
+      setTurns((previous) => previous.map((turn, i) => i === index ? { ...turn, res } : turn))
     } catch (e) {
-      setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, error: errorMessage(e) } : x)))
+      setTurns((previous) => previous.map((turn, i) => i === index ? { ...turn, error: errorMessage(e) } : turn))
     } finally {
       setBusy(false)
     }
+  }
+  const send = (question: string, label = question) => {
+    const text = question.trim()
+    if (text.length < 2 || busy) return
+    if (scope.current) scope.current.open = false
+    const history = turns
+      .filter((t) => t.res)
+      .slice(-3)
+      .map((t) => ({ q: t.request.question, a: t.res!.claims.map((c) => c.text).join(' ').slice(0, 1200) || undefined }))
+    const request = {
+      question: text.slice(0, 600),
+      history,
+      project: project || undefined,
+      as_of: asOf || undefined,
+      include_history: hist === 'auto' ? undefined : hist === 'on',
+      use_graph: useGraph,
+    }
+    setQ('')
+    setTurns((t) => [...t, { label, request }])
+    void run(request, turns.length)
   }
   const submit = (e: FormEvent) => {
     e.preventDefault()
@@ -204,15 +212,26 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
   }
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-4xl space-y-4 sm:space-y-5">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <PageIntro>Answers cite the library. If it is not there, Echo says so.</PageIntro>
-        <Button onClick={() => setTurns([])} disabled={!turns.length || busy}>
-          <RotateCcw size={16} aria-hidden="true" /> New conversation
-        </Button>
+        <p className="text-sm text-muted">Ask across your library and open the sources behind each answer.</p>
+        {turns.length > 0 && (
+          <Button variant="ghost" onClick={() => setTurns([])} disabled={busy}>
+            <RotateCcw size={16} aria-hidden="true" /> New conversation
+          </Button>
+        )}
       </div>
 
-      <Card aria-label="Question scope" className="grid gap-3 sm:grid-cols-3">
+      <details ref={scope} className="group rounded-xl border border-line bg-surface">
+        <summary className="flex min-h-12 list-none items-center gap-2.5 px-3 py-2 text-sm font-semibold sm:px-4">
+          <SlidersHorizontal size={17} aria-hidden="true" className="shrink-0 text-accent" />
+          <span className="shrink-0">Search scope</span>
+          <span className="min-w-0 truncate font-normal text-muted group-open:hidden">
+            {project || 'All projects'}{asOf ? ` · as of ${asOf}` : hist === 'on' ? ' · includes history' : hist === 'off' ? ' · current only' : ''}
+          </span>
+          <ChevronDown size={17} className="ml-auto shrink-0 text-muted group-open:rotate-180" aria-hidden="true" />
+        </summary>
+        <div className="grid gap-3 border-t border-line p-3 sm:grid-cols-3 sm:p-4">
         <Field label="Project">
           <select className={input} value={project} onChange={(e) => setProject(e.target.value)}>
             <option value="">All projects</option>
@@ -242,28 +261,36 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
             Also rank with knowledge graph (experimental)
           </label>
         )}
-      </Card>
+        </div>
+      </details>
 
-      <div className="space-y-4" aria-live="polite" aria-busy={busy}>
-        {turns.length === 0 && (
-          <EmptyState icon={MessageSquare} title="Ask about decisions, incidents or lessons">
-            <p>Try one of these, or type your own question below.</p>
-            <div className="mt-3 flex flex-wrap justify-center gap-2">
-              {STARTERS.map((x) => (
-                <Button key={x} size="sm" className="!rounded-full" disabled={busy} onClick={() => void send(x)}>
-                  {x}
-                </Button>
-              ))}
-            </div>
-          </EmptyState>
-        )}
+      {turns.length === 0 && (
+        <section aria-labelledby="ask-starters" className="rounded-2xl border border-line bg-surface p-5 sm:p-7">
+          <div className="mb-4 inline-flex rounded-xl bg-info-bg p-2.5 text-info-fg"><MessageSquare size={20} aria-hidden="true" /></div>
+          <h2 id="ask-starters" className="text-xl font-bold tracking-tight sm:text-2xl">What would you like to know?</h2>
+          <div className="mt-4 grid gap-2.5 md:grid-cols-3">
+            {STARTERS.map(([label, question]) => (
+              <button key={label} type="button" onClick={() => send(question)} aria-label={`${label}. ${question}`} title={question}
+                className={`flex min-h-12 items-center justify-between gap-2 rounded-lg border border-line bg-subtle/55 px-3.5 py-2 text-left text-sm font-semibold hover:border-accent/40 hover:bg-info-bg ${focusRing}`}>
+                {label} <ArrowUpRight size={16} className="shrink-0 text-accent" aria-hidden="true" />
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
+      <div className="space-y-4" aria-live="polite">
         {turns.map((t, i) => (
           <div key={i} className="space-y-2">
             <p className="ml-auto w-fit max-w-[90%] rounded-xl rounded-br-sm bg-primary px-3.5 py-2 text-sm text-on-primary">
               {t.label}
             </p>
             <Card as="div">
-              {t.error && <Banner tone="error">{t.error}</Banner>}
+              {t.error && (
+                <div className="space-y-2">
+                  <Banner tone="error">{t.error}</Banner>
+                  {i === turns.length - 1 && <Button size="sm" disabled={busy} onClick={() => void run(t.request, i)}>Retry question</Button>}
+                </div>
+              )}
               {!t.res && !t.error && <Loading label="Searching the library and composing a cited answer…" />}
               {t.res && <AnswerView res={t.res} onOpen={onOpen} onFollow={i === turns.length - 1 ? (f) => void send(f) : undefined} />}
             </Card>
@@ -272,7 +299,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
         <div ref={end} className="scroll-mb-40" />
       </div>
 
-      <form onSubmit={submit} className="sticky bottom-0 -mx-4 space-y-2 border-t border-line bg-background/95 px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6">
+      <form onSubmit={submit} className="sticky bottom-0 space-y-2 rounded-xl border border-line bg-surface/95 p-3 shadow-sm backdrop-blur sm:p-4">
         <label htmlFor="ask-q" className="sr-only">
           Your question
         </label>
@@ -286,7 +313,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
             placeholder="Ask about decisions, incidents, lessons…"
             onChange={(e) => setQ(e.target.value)}
             onKeyDown={(e) => {
-              if (e.key === 'Enter' && !e.shiftKey) {
+              if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                 e.preventDefault()
                 void send(q)
               }
@@ -296,11 +323,15 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
             {!busy && <SendHorizontal size={16} aria-hidden="true" />} Ask
           </Button>
         </div>
-        {project && (
-          <Button size="sm" disabled={busy} onClick={() => void send(BRIEF_QUESTION, `Project brief: ${project}`)}>
-            Project brief for {project}
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted">
+          <span className="hidden sm:inline">Enter to send · Shift+Enter for a new line</span>
+          {project && (
+            <Button size="sm" variant="ghost" disabled={busy} onClick={() => send(BRIEF_QUESTION, `Project brief: ${project}`)}>
+              Project brief for {project}
+            </Button>
+          )}
+          {q.length > 0 && <span className="ml-auto tabular-nums">{q.length}/600</span>}
+        </div>
       </form>
     </div>
   )

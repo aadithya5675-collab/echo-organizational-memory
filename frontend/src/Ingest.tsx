@@ -178,7 +178,7 @@ export function PasteForm(c: Common & { defaultKind?: string }) {
   )
 }
 
-const OK_EXT = ['.txt', '.md', '.pdf', '.docx']
+const OK_EXT = ['.txt', '.md', '.markdown', '.pdf', '.docx']
 
 export function UploadForm(c: Common) {
   const [meta, setMeta] = useState(() => initMeta(c, 'other'))

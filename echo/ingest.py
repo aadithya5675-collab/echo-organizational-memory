@@ -7,6 +7,7 @@ import re
 import threading
 import unicodedata
 import zipfile
+import zlib
 from io import BytesIO
 from xml.etree import ElementTree as ET  # Python 3.12's bundled expat refuses entity-expansion bombs and never fetches
 
@@ -81,17 +82,16 @@ W = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 
 def _docx(data: bytes) -> list[dict]:
     try:
-        z = zipfile.ZipFile(BytesIO(data))
-        names = {i.filename: i for i in z.infolist()}
-    except zipfile.BadZipFile:
-        raise IngestError("Could not open this DOCX (damaged file).") from None
-    if len(names) > 2000 or any(n.lower().endswith("vbaproject.bin") for n in names):
-        raise IngestError("DOCX refused (macros or an unusual structure).")
-    info = names.get("word/document.xml")
-    if info is None or info.file_size > 20 * 1024 * 1024:
-        raise IngestError("DOCX has no readable document body.")
-    try:
-        root = ET.fromstring(z.read(info))
+        with zipfile.ZipFile(BytesIO(data)) as z:
+            entries = z.infolist()
+            if len(entries) > 2000 or any(entry.filename.lower().endswith("vbaproject.bin") for entry in entries):
+                raise IngestError("DOCX refused (macros or an unusual structure).")
+            bodies = [entry for entry in entries if entry.filename == "word/document.xml"]
+            if len(bodies) != 1 or bodies[0].file_size > 20 * 1024 * 1024:
+                raise IngestError("DOCX has no readable document body.")
+            root = ET.fromstring(z.read(bodies[0]))
+    except (zipfile.BadZipFile, RuntimeError, OSError, zlib.error):
+        raise IngestError("Could not open this DOCX (damaged or encrypted file).") from None
     except ET.ParseError:
         raise IngestError("DOCX body is not valid XML.") from None
     def para_text(p) -> str:

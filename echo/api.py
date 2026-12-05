@@ -16,9 +16,10 @@ import threading
 import time
 import traceback
 import uuid
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from datetime import date
+from functools import lru_cache
 from pathlib import Path
 
 from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
@@ -55,12 +56,6 @@ mimetypes.add_type("font/woff2", ".woff2")  # not in every OS mime table; fonts 
 STATE: dict = {}
 
 
-def ops_atomic_write(path: Path, text: str):
-    tmp = path.with_suffix(".tmp")
-    tmp.write_text(text, encoding="utf-8")
-    tmp.replace(path)
-
-
 def store() -> Store:
     if "store" not in STATE:
         STATE["store"] = Store(DATA)
@@ -93,6 +88,8 @@ def facts():
 # _SLOW: knowledge-graph and fact extraction (minutes per document with a local model), one at a time.
 _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-index")
 _SLOW = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-graph")
+_JOB_LOCK = threading.Lock()
+_JOBS: dict[tuple[str, bool], Future] = {}
 
 
 def _submit_slow(vid: str):
@@ -118,35 +115,61 @@ def _layers(vid: str):
 def _process(vid: str, discover: bool):
     try:
         st = store()
-        index_version(st, vid)
+        v = st.version(vid)
+        embeddings_ready = (v["embed_status"] == "done" and EMBED.model
+                            and all(ch["emb_model"] == EMBED.model for ch in st.chunks_of(vid)))
+        if not embeddings_ready and not (v["embed_status"] == "off" and not EMBED.model):
+            index_version(st, vid)
         if os.environ.get("ECHO_MEMORY", "1") == "1":
             from . import memory  # compiled before discovery, so the new record's memory can recall older ones
-            memory.compile_version(st, vid)
+            compiled = st.memory(vid)
+            if (compiled["status"] not in ("done", "partial") or compiled["policy"] != memory.POLICY
+                    or compiled["provider"] != echo_ai.PROVIDER or compiled["model"] != echo_ai.MODEL):
+                memory.compile_version(st, vid)
         if discover:
             echo_discovery.scan(st, vid, kg=graph(), policy=active_policy())
         _submit_slow(vid)
     except Exception:
         ops.log.error(json.dumps({"echo_index_error": vid, "error": traceback.format_exc()[-800:]}))
-        try:
-            store().set_status(vid, discovery_status="failed", discovery_note="Discovery failed; see the server log.")
-        except Exception:
-            pass
+        if discover:
+            try:
+                store().set_status(vid, discovery_status="failed", discovery_note="Discovery failed; see the server log.")
+            except Exception:
+                pass
 
 
-def enqueue(vid: str, discover: bool):
-    if discover:
-        store().set_status(vid, discovery_status="pending")
-    _POOL.submit(_process, vid, discover)
+def enqueue(vid: str, discover: bool, *, rescan: bool = False) -> bool:
+    key = (vid, discover)
+    with _JOB_LOCK:
+        pending = _JOBS.get(key)
+        if pending is not None and not pending.done():
+            return False
+        if rescan:
+            store().set_status(vid, discovery_status="pending", discovery_note=None)
+        job = _JOBS[key] = _POOL.submit(_process, vid, discover)
+
+    def finished(done):
+        with _JOB_LOCK:
+            if _JOBS.get(key) is done:
+                del _JOBS[key]
+
+    job.add_done_callback(finished)
+    return True
 
 
 def resume_pending():
     st = store()
-    for vid in st.pending_versions("discovery_status"):
+    discovery_pending = dict.fromkeys(st.pending_versions("discovery_status"))
+    for vid in st.versions_needing_embeddings(EMBED.model):
+        if vid not in discovery_pending:
+            enqueue(vid, False)
+    for vid in discovery_pending:
         enqueue(vid, True)
-    for vid in st.pending_versions("embed_status", ("pending", "failed")):
-        if vid not in st.pending_versions("discovery_status"):
-            _POOL.submit(_process, vid, False)
-    for vid in st.eligible():  # layers skip versions they already hold
+    if not EMBED.model and not echo_ai.enabled():
+        for vid in st.pending_lexical_refresh(echo_discovery.lexical_discovery.METHOD):
+            if vid not in discovery_pending:
+                enqueue(vid, True, rescan=True)
+    for vid in st.eligible(history=True):  # layers skip versions they already hold
         _submit_slow(vid)
 
 
@@ -173,7 +196,7 @@ def seed(st: Store | None = None, background: bool = True) -> dict:
         else:
             added += 1
             if background:
-                _POOL.submit(_process, v["id"], False)
+                enqueue(v["id"], False)
             else:
                 index_version(st, v["id"])  # eval/tests: embeddings only; graph and facts are built on demand
     return {"added": added, "duplicates": dup}
@@ -315,7 +338,7 @@ def me(request: Request):
 @app.get("/status")
 def status():
     st = store()
-    s = st.stats()
+    s = st.stats(EMBED.model or "")
     return {**s, "version": VERSION, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)},
             "embedding": {"model": EMBED.model, "last_call_ok": EMBED.ok, "error": EMBED.error},
             "retrieval_mode": "hybrid (BM25 + embeddings, RRF)" if s["embedded"] else "lexical (BM25)",
@@ -327,22 +350,22 @@ def status():
 
 def _ingest(meta: dict, name: str, data: bytes, user: str, version_of: str | None, discover: bool) -> dict:
     segs = extract(name, data)
-    v = store().add(meta, segs, user=user, version_of=version_of)
+    v = store().add(meta, segs, user=user, version_of=version_of, discover=discover)
     if not v["duplicate"]:
         enqueue(v["id"], discover)
     return v
 
 
 @app.post("/documents")
-async def upload(request: Request, files: list[UploadFile] = File(...), project: str = Form(...), kind: str = Form("other"),
-                 occurred_at: str = Form(""), author: str = Form(""), title: str = Form(""), version_of: str = Form(""),
-                 discover: bool = Form(True)):
+def upload(request: Request, files: list[UploadFile] = File(...), project: str = Form(...), kind: str = Form("other"),
+           occurred_at: str = Form(""), author: str = Form(""), title: str = Form(""), version_of: str = Form(""),
+           discover: bool = Form(True)):
     if len(files) > MAX_FILES:
         raise HTTPException(422, f"At most {MAX_FILES} files per upload.")
     results = []
     for f in files:
         name = os.path.basename(f.filename or "upload")[:120]
-        data = await f.read(MAX_BYTES + 1)
+        data = f.file.read(MAX_BYTES + 1)
         meta = {"project": project, "kind": kind, "occurred_at": occurred_at or None, "author": author,
                 "title": title if (title and len(files) == 1) else name.rsplit(".", 1)[0].replace("_", " "),
                 "source_name": name, "source_type": name.rsplit(".", 1)[-1].lower() if "." in name else "?"}
@@ -384,7 +407,9 @@ def document(doc_id: str):
     return _404(store().document, doc_id)
 
 
-_CHANGES: dict = {}  # (from, to, model) -> result; versions are immutable, so the comparison is too
+@lru_cache(maxsize=64)
+def _compare_versions(st: Store, old: str, new: str, provider: str, model: str):
+    return echo_ai.compare_versions(st.chunks_of(old), st.chunks_of(new))
 
 
 @app.get("/documents/{doc_id}/changes")
@@ -395,19 +420,19 @@ def changes(doc_id: str, frm: str | None = None, to: str | None = None):
     vs = {v["id"]: v for v in d["versions"]}
     if len(vs) < 2:
         raise HTTPException(422, "This document has only one version.")
+    if (frm is not None and frm not in vs) or (to is not None and to not in vs):
+        raise HTTPException(422, "Pick two different versions of this document.")
     new = vs.get(to) or d["versions"][0]
     old = vs.get(frm) or vs.get(new["supersedes"]) or d["versions"][1]
     if old["id"] == new["id"] or old["doc_id"] != doc_id or new["doc_id"] != doc_id:
         raise HTTPException(422, "Pick two different versions of this document.")
     base = {"from": old, "to": new}
-    key = (old["id"], new["id"], echo_ai.MODEL)
-    if key not in _CHANGES:
-        try:
-            _CHANGES[key] = echo_ai.compare_versions(st.chunks_of(old["id"]), st.chunks_of(new["id"]))
-        except echo_ai.AIError as e:
-            return {**base, "summary": f"AI unavailable ({e}); compare the two versions below.", "changes": [], "generated": False,
-                    "sources": {}}
-    return {**base, **_CHANGES[key], "generated": True}
+    try:
+        result = _compare_versions(st, old["id"], new["id"], echo_ai.PROVIDER, echo_ai.MODEL)
+    except echo_ai.AIError as e:
+        return {**base, "summary": f"AI unavailable ({e}); compare the two versions below.", "changes": [], "generated": False,
+                "sources": {}}
+    return {**base, **result, "generated": True}
 
 
 @app.get("/versions/{vid}")
@@ -465,7 +490,8 @@ class Ask(BaseModel):
 def _scope(body: Ask) -> tuple[dict, str]:
     if body.as_of:
         try:
-            date.fromisoformat(body.as_of)
+            if date.fromisoformat(body.as_of).isoformat() != body.as_of:
+                raise ValueError
         except ValueError:
             raise HTTPException(422, "as_of must be YYYY-MM-DD") from None
     hist = body.include_history if body.include_history is not None else echo_ai.wants_history(body.question)
@@ -589,7 +615,7 @@ def set_policy(body: PolicyChoice):
         raise HTTPException(404, "Unknown policy")
     f = DATA / "active_policy.json"
     if body.id:
-        ops_atomic_write(f, json.dumps({"id": body.id}))
+        ops.atomic_write(f, json.dumps({"id": body.id}))
     else:
         f.unlink(missing_ok=True)  # rollback to no worked examples
     return {"active_policy": body.id}
@@ -597,17 +623,17 @@ def set_policy(body: PolicyChoice):
 
 @app.post("/versions/{vid}/rescan")
 def rescan(vid: str):
-    _404(store().version, vid)
-    enqueue(vid, True)
+    v = _404(store().version, vid)
+    if v["archived"]:
+        raise HTTPException(422, "Restore this document before rescanning.")
+    enqueue(vid, True, rescan=True)
     return {"ok": True}
 
 
 @app.post("/embeddings/retry")
 def retry_embeddings():
-    vids = store().pending_versions("embed_status", ("pending", "failed"))
-    for v in vids:
-        _POOL.submit(_process, v, False)
-    return {"queued": len(vids)}
+    vids = store().versions_needing_embeddings(EMBED.model) if EMBED.model else []
+    return {"queued": sum(enqueue(v, False) for v in vids)}
 
 
 @app.get("/graph")
@@ -621,7 +647,7 @@ def knowledge_graph(project: str | None = None, limit: int = 150):
 def fact_list(q: str | None = None, project: str | None = None):
     if not facts().enabled:
         return {"enabled": False, "reason": facts().status().get("reason"), "facts": []}
-    items = facts().search(store(), q, 15) if q and q.strip() else facts().facts(store(), project)
+    items = facts().search(store(), q, 15, project) if q and q.strip() else facts().facts(store(), project)
     seen, unique = set(), []  # the extractor sometimes states the same fact twice for one source
     for f in items:
         key = (f.get("fact"), f.get("valid_at"), f.get("invalid_at"), tuple(f.get("source_versions") or []))

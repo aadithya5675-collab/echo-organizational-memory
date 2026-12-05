@@ -89,6 +89,11 @@ def test_vectors_of_another_dimension_are_ignored(store, fake_embed):
     store.save_embeddings([(cid, np.ones(8, dtype=np.float32).tobytes(), fake_embed.model)])
     assert semantic(store, fake_embed(["pool"])[0], store.eligible()) == []
     assert search(store, "pool failover", store.eligible())["semantic"] == 0
+    good = add(store, "good", "Pool timeouts ended after we restarted the server.")
+    index_version(store, good["id"], fake_embed)
+    assert [h["chunk_id"] for h in semantic(store, fake_embed(["pool"])[0], store.eligible())] == [
+        store.chunks_of(good["id"])[0]["id"]
+    ]
 
 
 def test_vectors_from_another_model_are_ignored(store, fake_embed):
@@ -106,6 +111,14 @@ def test_search_only_sees_eligible_versions(store):
     assert hits and hits[0]["version"]["status"] == "superseded"
 
 
+def test_empty_scope_skips_embedding_and_graph_hits(store, fake_embed):
+    v = add(store, "old", POOL)
+    cid = store.chunks_of(v["id"])[0]["id"]
+    store.archive(v["doc_id"])
+    res = search(store, "pool", store.eligible(), graph=[cid, "missing"])
+    assert res["hits"] == [] and res["graph"] == 0 and fake_embed.calls == 0
+
+
 def test_index_version_failure_marks_failed(store, fake_embed):
     v = add(store, "a", POOL)
 
@@ -114,6 +127,20 @@ def test_index_version_failure_marks_failed(store, fake_embed):
     boom.model = "fake-embed"
     assert index_version(store, v["id"], boom) == "failed"
     assert store.version(v["id"])["embed_status"] == "failed"
+
+
+def test_malformed_provider_vectors_fall_back_to_lexical(store, monkeypatch):
+    import httpx
+
+    v = add(store, "a", POOL)
+    embed = retrieval.Embedder()
+    monkeypatch.setattr(retrieval, "EMBED", embed)
+    monkeypatch.setattr(retrieval.httpx, "post", lambda url, **_kw: httpx.Response(
+        200, request=httpx.Request("POST", url), json={"embeddings": [[1, 2], [3]]},
+    ))
+    assert index_version(store, v["id"]) == "failed"
+    res = search(store, "connection pool", store.eligible())
+    assert res["hits"] and res["semantic"] == 0
 
 
 def test_accented_query_words_match_accented_document_text(store):

@@ -1,5 +1,5 @@
 /* oxlint-disable react/only-export-components -- shared style constants live beside the components */
-import { useEffect, useRef, useState, type ButtonHTMLAttributes, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentPropsWithRef, type KeyboardEvent, type ReactNode } from 'react'
 import { AlertTriangle, Check, CircleHelp, Info, Loader2, OctagonAlert, X, type LucideIcon } from 'lucide-react'
 import { errorMessage } from './echoApi.ts'
 
@@ -39,7 +39,7 @@ export function Button({
   children,
   type = 'button',
   ...rest
-}: ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; size?: Size; loading?: boolean }) {
+}: ComponentPropsWithRef<'button'> & { variant?: Variant; size?: Size; loading?: boolean }) {
   return (
     <button
       type={type}

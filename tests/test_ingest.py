@@ -93,6 +93,13 @@ def test_docx_tab_and_break_do_not_glue_words():
     assert "HelloWorld" not in extract("m.docx", data)[0]["text"]
 
 
+def test_corrupt_docx_body_reports_ingest_error():
+    data = make_docx(para(run("Original paragraph.")))
+    corrupt = data.replace(b"Original paragraph.", b"Modified paragraph.")
+    with pytest.raises(IngestError, match="damaged"):
+        extract("corrupt.docx", corrupt)
+
+
 def test_long_paragraph_is_split_under_the_word_cap():
     sentence = words(19) + "."
     cs = chunks_of("a.txt", " ".join([sentence] * 40))  # 800 words, one paragraph

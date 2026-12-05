@@ -1,7 +1,9 @@
-import { useEffect, useState } from 'react'
+import { lazy, Suspense, useEffect, useState } from 'react'
 import { clearSession, getSession, setUnauthorizedHandler, type Session } from './echoApi.ts'
 import Login from './Login.tsx'
-import Shell from './Shell.tsx'
+import { Loading } from './ui.tsx'
+
+const Shell = lazy(() => import('./Shell.tsx'))
 
 export default function Echo() {
   const [session, setSession] = useState<Session | null>(getSession)
@@ -10,12 +12,14 @@ export default function Echo() {
   }, [])
   if (!session) return <Login onLogin={setSession} />
   return (
-    <Shell
-      session={session}
-      onLogout={() => {
-        clearSession()
-        setSession(null)
-      }}
-    />
+    <Suspense fallback={<Loading label="Loading Echo…" />}>
+      <Shell
+        session={session}
+        onLogout={() => {
+          clearSession()
+          setSession(null)
+        }}
+      />
+    </Suspense>
   )
 }

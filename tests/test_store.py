@@ -1,4 +1,5 @@
 import sqlite3
+from concurrent.futures import ThreadPoolExecutor
 
 import pytest
 
@@ -47,6 +48,22 @@ def test_identical_reupload_same_key_is_duplicate_not_new_version(store):
     again = add(store, "retry", OLD)
     assert again["duplicate"] is True and again["id"] == v1["id"]
     assert count(store, "SELECT COUNT(*) FROM versions") == 1 and count(store, "SELECT COUNT(*) FROM documents") == 1
+
+
+def test_concurrent_uploads_respect_chunk_capacity(store, monkeypatch):
+    monkeypatch.setattr(store_mod, "MAX_CHUNKS", 1)
+
+    def upload(key):
+        try:
+            return add(store, key, OLD)
+        except IngestError:
+            return None
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        results = list(pool.map(upload, map(str, range(8))))
+    stored = [v for v in results if v is not None]
+    assert len(stored) == 1 and store.stats()["chunks"] == 1
+    assert upload(stored[0]["doc_key"])["duplicate"]
 
 
 def test_identical_content_as_explicit_version_is_duplicate(store):

@@ -204,7 +204,8 @@ function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
                 </blockquote>
                 <blockquote className="border-l-2 border-line-strong pl-3">
                   <span className={`text-xs ${muted}`}>
-                    Older (<span className="font-mono">{Math.round(m.similarity * 100)}%</span> similar):{' '}
+                    Older (<span className="font-mono">{Math.round(m.similarity * 100)}%</span>
+                    {c.signals.lexical_method ? ' term match' : ' similar'}):{' '}
                   </span>
                   {m.old_sentence}
                 </blockquote>
@@ -228,8 +229,8 @@ function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
           <ul className="flex flex-wrap gap-2">
             {c.sources.map((s) => (
               <li key={s.label}>
-                <Button size="sm" onClick={() => onOpen(toExcerpt(s))}>
-                  {s.label} · {s.title} · {s.loc}
+                <Button size="sm" onClick={() => onOpen(toExcerpt(s))} title={s.title} aria-label={`${s.label} · ${s.title} · ${s.loc}`}>
+                  {s.label} · {s.loc}
                 </Button>
               </li>
             ))}
@@ -263,9 +264,12 @@ export function DiscoveryCard({
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
   const ins = card.insight
+  const headline = ins?.headline || card.old.title
   const thr = card.signals.threshold
   const cosine = card.signals.cosine !== null
   const threshold = thr ? (cosine ? thr.cosine : thr.lexical) : undefined
+  const suppression = card.status === 'rejected' ? card.mode
+    : card.status === 'superseded' ? 'superseded by a later scan' : 'dismissed by a user'
 
   const send = async (value: 'useful' | 'not_useful' | 'dismissed') => {
     setBusy(true)
@@ -283,13 +287,13 @@ export function DiscoveryCard({
 
   return (
     <Card as="div" className={suppressed ? 'border-dashed opacity-80' : ''}>
-      <article aria-label={ins?.headline ?? `Related record from ${card.old.project}`}>
+      <article aria-label={headline}>
         {suppressed && (
           <p className={`mb-2 ${eyebrow}`}>
-            Suppressed — not shown to users · {card.status === 'rejected' ? card.mode : 'dismissed by a user'}
+            Suppressed · {suppression}
           </p>
         )}
-        <h3 className="text-lg leading-snug font-semibold">{ins?.headline || `Related record from ${card.old.project}`}</h3>
+        <h3 className="text-lg leading-snug font-semibold break-words">{headline}</h3>
         <div className="mt-2 flex flex-wrap items-center gap-2">
           <p className={`text-sm ${muted}`}>
             <span className="font-medium text-fg">{card.old.project}</span> · {monthYear(card.old.occurred_at)}
@@ -358,11 +362,13 @@ export function DiscoveryPanel({
   admin,
   onOpen,
   refreshKey = 0,
+  heading,
 }: {
   version?: string
   admin: boolean
   onOpen: Open
   refreshKey?: number
+  heading?: string
 }) {
   const [hidden, setHidden] = useState(false)
   const [gone, setGone] = useState<string[]>([])
@@ -373,23 +379,19 @@ export function DiscoveryPanel({
 
   return (
     <section className="space-y-4" aria-busy={loading} aria-label="Discoveries">
-      <label className="flex min-h-11 w-fit items-center gap-2 text-sm">
-        <input
-          type="checkbox"
-          checked={hidden}
-          onChange={(e) => setHidden(e.target.checked)}
-          className="h-4 w-4 accent-primary"
-        />
-        Show suppressed candidates
-        <span className={`text-xs ${muted}`}>(what Echo judged too weak or unrelated to show)</span>
-      </label>
+      <div className="flex flex-wrap items-center justify-between gap-x-5 gap-y-0">
+        {heading && <h2 className="text-xl font-bold tracking-tight">{heading}</h2>}
+        <label className="flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-muted">
+          <input type="checkbox" checked={hidden} onChange={(e) => setHidden(e.target.checked)} className="h-4 w-4 accent-primary" />
+          Show suppressed matches
+        </label>
+      </div>
       {error && <Banner tone="error">{error}</Banner>}
       <div aria-live="polite">
         {loading && !data && <Loading label="Loading discoveries…" />}
         {data && shown.length === 0 && (
-          <EmptyState icon={Compass} title="No rediscovered knowledge yet.">
-            Echo scans older projects whenever new knowledge is added. “No sufficiently supported connection” is a valid
-            outcome: Echo stays silent rather than guess.
+          <EmptyState icon={Compass} title="No matches to show yet">
+            {admin ? 'Add a project update, incident, or decision to look for earlier matches.' : 'Matches appear here as new activity is scanned.'}
           </EmptyState>
         )}
       </div>

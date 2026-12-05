@@ -1,5 +1,22 @@
 # Echo evaluation results
 
+## Discovery with models off
+
+The lexical fallback uses the same Porter stemming as search and skips labelled metadata when selecting evidence
+sentences. It scores shared terms with inverse document frequency, checks overlap in both directions, and rewards
+independent matching sentences. The default threshold is 0.17, chosen on the original development examples.
+
+Both evaluations used the existing synthetic labels with generation and embeddings off.
+
+| Corpus | Expected older record shown, before → after | Wrong records on related notes | Cards on notes with no expected match |
+|---|---:|---:|---:|
+| Original discovery suite (15 notes) | 4/9 → 8/9 | 3 → 1 | 4 → 1, across 2 → 1 notes |
+| Independent Adapt suite (25 notes) | 16/16 → 15/16 | 1 → 0 | 4 → 6, across 4 → 5 notes |
+
+The Nova demo incident now surfaces the Horizon retrospective, and the unrelated design review stays quiet.
+The independent suite still produces false recommendations, so retrieval-only cards show the matched excerpts as
+possible matches. The hosted-model results below were collected with the earlier candidate scorer.
+
 All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
 the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records
 (every generated answer and card) are written by the script to `results/<run>/results.json`; they are not in git, but the submission ZIP includes the raw JSON of run3 and run6. **Small samples:** treat every

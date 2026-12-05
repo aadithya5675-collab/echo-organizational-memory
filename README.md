@@ -94,7 +94,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 - The model still refuses some answerable questions (3 of 33 in the final run) — it errs towards "not in the library".
 - Two related notes were missed by discovery (below the similarity gate). Using the knowledge graph to rescue them was tried and measured: it recovered neither and produced one wrong card, so it is off by default.
 - Fact extraction (Graphiti) with a local 8B model is noisy; facts are labelled as AI-extracted and link to their source.
-- The cloud copy runs without the models (512 MB free instance) and its storage is ephemeral: it re-seeds the synthetic library at every start.
+- The Render configuration disables local embeddings and uses Adaption for generation when a key is configured. Render's ephemeral storage is intended for the synthetic demo corpus.
 
 ## 8. Repository map
 | Path | What |
@@ -103,12 +103,12 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | `frontend/` | React UI: Discover, Ask, Library, Memory timeline, Knowledge graph, Fact memory |
 | `samples/` | Synthetic Northstar corpus (`docs/`, `manifest.json`), live demo notes (`live/`), frozen evaluation labels (`eval/`) |
 | `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF) |
-| `tests/` | 197 tests with fake models, no network |
+| `tests/` | Backend tests with fake models and local test clients |
 | `docs/` | [Release status](docs/RELEASE.md) · [ECHO Adapt](docs/ADAPT.md) · [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
 | `Dockerfile`, `render.yaml` | Cloud deployment (Render free web service) |
 
 ## 9. Running it yourself
-Needs Python 3.12, Node.js 20+ and [Ollama](https://ollama.com).
+Needs Python 3.12, Node.js 20.19+ or 22.12+, and [Ollama](https://ollama.com) for local models. CI uses Node.js 24.
 
 **Windows (PowerShell)**
 ```powershell
@@ -131,6 +131,9 @@ Open http://127.0.0.1:8000 and sign in as `demo` (password in `data/echo/demo-lo
 The synthetic library is seeded on first start; the knowledge graph and fact memory build in the background
 (about 1–2 minutes per document on an RTX 4060 laptop). `requirements.txt` alone gives the lighter version without
 those two layers; without Ollama, Echo falls back to keyword search and labelled excerpts. Settings: [.env.example](.env.example).
+
+For frontend development, leave Echo running on port 8000 and run `npm --prefix frontend run dev`. The Vite server
+on port 5173 forwards `/api/*` to Echo.
 
 **Try discovery:** Discover → *New activity* → paste [`samples/live/nova-incident-note-2026-12-04.md`](samples/live/nova-incident-note-2026-12-04.md)
 (project `Nova`, kind `update`, date `2026-12-04`). Then paste [`nova-design-review-2026-12-05.md`](samples/live/nova-design-review-2026-12-05.md): no card.

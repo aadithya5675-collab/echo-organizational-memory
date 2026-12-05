@@ -69,12 +69,15 @@ flowchart TD
   primary pair); saving a card re-checks that every cited chunk still exists and is not archived; reading re-validates
   all cited sources and marks a card stale if any of them has a newer version. Scope: application access — no claim of
   physical erasure from disk or backups.
-- Lexical search works the moment a document is committed; embeddings and discovery run after, on one worker, and
-  are resumed at startup if the process stopped. Knowledge-graph and fact extraction (minutes per document with a
-  local model) run on a second, slow worker, so a new upload's discovery card never waits for them. Their status is visible per version (`pending/done/failed/off`).
+- The upload transaction saves both the searchable text and its pending indexing and discovery status. The indexing
+  worker resumes unfinished jobs at startup. Knowledge-graph and fact extraction run on a separate worker and
+  reuse each version's stored graph data and episode when available.
 - If the embedding model is down, retrieval falls back to BM25 and says so. If the generative model is down or its
   output fails validation twice, Echo shows the retrieved excerpts and says the AI answer is unavailable: it never
   shows unvalidated text.
+- Discovery's lexical fallback ranks stemmed terms and corroborating sentences. When generation and embeddings
+  are disabled, startup queues older unreviewed lexical suggestions for a fresh scan. Superseded suggestions stay
+  visible in the suppressed list, and cards with feedback or reviews retain their history.
 
 ## Scale and cost (honest limits)
 - Designed for a team-sized corpus: the workspace cap is 20,000 chunks; vector search is exhaustive cosine in numpy
@@ -93,13 +96,13 @@ the owner's request.
 |---|---|---|
 | API, auth, UI, library, upload, versions, timeline | yes | yes |
 | BM25 search, as-of and history queries | yes | yes |
-| Embeddings (`all-minilm`) and generative AI (`qwen3:8b`) | yes (Ollama) | **no** — `ECHO_LLM_PROVIDER=off`, `ECHO_EMBED_MODEL=off` |
-| Discovery | semantic gate + AI experience cards | lexical gate + retrieval-only cards labelled "possible match — not AI-verified" (shared words can point at the wrong record: the demo Nova note matches the certificate incident there, not the retrospective) |
+| Embeddings | Ollama with `all-minilm` | Disabled by `ECHO_EMBED_MODEL=off` |
+| Generation | Ollama with `qwen3:8b` by default | Adaption with `qwen3.8-27b` when `ADAPTION_API_KEY` is set |
+| Discovery | Semantic gate and AI experience cards | Lexical gate and AI experience cards when generation is available. Retrieval-only cards use the “possible match” label. |
 | Storage | SQLite in `data/echo`, persistent | SQLite on the instance's **ephemeral** disk |
 
-Why no model in the cloud: the free instance has 512 MB of RAM; `qwen3:8b` needs about 5 GB and even the embedding
-model adds a process the instance cannot hold. A hosted model API was not used, to avoid sending document text to a
-third party and to avoid charges. The UI states the mode ("AI off — search only") instead of hiding it.
+Render's container runs the API and UI. When hosted generation is enabled, the configured Adaption endpoint receives
+the input for Ask, discovery, comparisons, and memory compilation. The UI reports the active provider and retrieval mode.
 
 ### Reliability and data retention (be precise)
 - Render's free web services spin down after 15 minutes without traffic; the next request waits for a cold start.
@@ -111,8 +114,8 @@ third party and to avoid charges. The UI states the mode ("AI off — search onl
   environment store; the service refuses to start without them (`ECHO_REQUIRE_SECRET_KEY=1`).
 
 ### Cost
-Render free web service: no charge at this usage. No paid model API, no paid database. Local AI costs only the
-laptop's electricity.
+The Render blueprint uses a free web service and an embedded SQLite database. Hosted inference uses the operator's
+Adaption API account. Local Ollama inference runs on the operator's machine.
 
 ### Scaling path (not implemented)
 Postgres (or a managed SQLite volume) for durable, concurrent storage; object storage for original files; a job

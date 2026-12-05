@@ -3,8 +3,10 @@ owner. Request logs carry metadata only (method, path, status, time, user), neve
 import json
 import logging
 import sys
+import tempfile
 import time
 from collections import deque
+from pathlib import Path
 
 log = logging.getLogger("echo")
 if not log.handlers:
@@ -21,6 +23,18 @@ def log_request(rid: str, method: str, path: str, status: int, seconds: float, u
     if user:
         rec["user"] = user
     log.info(json.dumps(rec))
+
+
+def atomic_write(path: Path, text: str) -> None:
+    tmp = None
+    try:
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=path.parent, delete=False) as f:
+            tmp = Path(f.name)
+            f.write(text)
+        tmp.replace(path)
+    finally:
+        if tmp is not None:
+            tmp.unlink(missing_ok=True)
 
 
 _HITS: dict[str, deque] = {}

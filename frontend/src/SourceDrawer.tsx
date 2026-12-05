@@ -1,4 +1,5 @@
-import { X } from 'lucide-react'
+import { useState } from 'react'
+import { Check, Copy, FileText, X } from 'lucide-react'
 import { Banner, Button, Chip, Modal, mono, muted } from './ui.tsx'
 
 export interface Excerpt {
@@ -29,13 +30,25 @@ function Highlighted({ text, mark }: { text: string; mark: string }) {
 export function SourceDrawer({ excerpt, onClose }: { excerpt: Excerpt; onClose: () => void }) {
   const mark = excerpt.highlight?.trim() || ''
   const found = mark !== '' && excerpt.text.toLowerCase().includes(mark.toLowerCase())
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(excerpt.text)
+      setCopyState('copied')
+    } catch {
+      setCopyState('failed')
+    }
+  }
   return (
     <Modal label="Source excerpt" onClose={onClose} side="right">
       <div className="flex h-full flex-col">
-        <div className="flex items-start justify-between gap-3 border-b border-line p-4">
+        <div className="flex items-start justify-between gap-3 border-b border-line bg-subtle/50 p-4 sm:p-5">
           <div className="min-w-0">
-            <p className={`${mono} text-xs ${muted}`}>{excerpt.label ? `Source ${excerpt.label}` : 'Source'}</p>
-            <h2 className="text-lg leading-snug font-semibold break-words">{excerpt.title}</h2>
+            <p className={`mb-1.5 flex items-center gap-2 ${mono} text-xs ${muted}`}>
+              <FileText size={15} aria-hidden="true" className="text-accent" />
+              {excerpt.label ? `Source ${excerpt.label}` : 'Source'}
+            </p>
+            <h2 className="text-xl leading-snug font-bold break-words tracking-tight">{excerpt.title}</h2>
             <p className={`mt-1 text-sm ${muted}`}>
               {excerpt.project} · {excerpt.date ?? 'undated'} · {excerpt.loc}
               {excerpt.version ? ` · version ${excerpt.version}` : ''}
@@ -44,20 +57,29 @@ export function SourceDrawer({ excerpt, onClose }: { excerpt: Excerpt; onClose: 
               <Chip tone="warning" className="mt-2">superseded version</Chip>
             )}
           </div>
-          <Button size="sm" onClick={onClose}>
-            <X size={16} aria-hidden="true" /> Close
+          <Button size="sm" variant="ghost" aria-label="Close source excerpt" onClick={onClose}>
+            <X size={19} aria-hidden="true" />
           </Button>
         </div>
-        <div className="flex-1 space-y-3 overflow-y-auto p-4">
+        <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4 sm:p-5">
           {excerpt.flagged && <Banner tone="warn">Contains instruction-like text withheld from the AI.</Banner>}
           {mark && !found && (
             <Banner tone="info">
               Cited quote (matched after whitespace and punctuation normalisation): “{mark}”
             </Banner>
           )}
-          <p className="text-sm leading-relaxed whitespace-pre-wrap">
+          <p className="rounded-xl border border-line bg-surface p-4 text-[0.95rem] leading-relaxed break-words whitespace-pre-wrap">
             {found ? <Highlighted text={excerpt.text} mark={mark} /> : excerpt.text}
           </p>
+        </div>
+        <div className="flex flex-wrap items-center gap-3 border-t border-line p-4 sm:px-5">
+          <Button size="sm" onClick={copy}>
+            {copyState === 'copied' ? <Check size={16} aria-hidden="true" /> : <Copy size={16} aria-hidden="true" />}
+            {copyState === 'copied' ? 'Copied' : 'Copy excerpt'}
+          </Button>
+          <span role="status" className="text-xs text-muted">
+            {copyState === 'copied' ? 'Excerpt copied to the clipboard.' : copyState === 'failed' ? 'Select and copy the text to copy it manually.' : ''}
+          </span>
         </div>
       </div>
     </Modal>

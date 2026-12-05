@@ -85,6 +85,8 @@ def test_index_persists_across_instances(kg, store, tmp_path):
     kg.index_version(store, v["id"])
     other = KnowledgeGraph(tmp_path / "g", enabled=True)
     assert other.status()["indexed_versions"] == 1
+    assert other.index_version(store, v["id"]) == "done"
+    assert other._rag is None
 
 
 def test_disabled_never_imports_lightrag(tmp_path, store, monkeypatch):

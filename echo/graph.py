@@ -14,6 +14,7 @@ from importlib.util import find_spec
 from pathlib import Path
 
 from .ingest import withhold_instructions
+from .ops import atomic_write
 
 OLLAMA = os.environ.get("ECHO_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
 SEP = "<SEP>"
@@ -86,7 +87,7 @@ class KnowledgeGraph:
     def _save_index(self):
         with self._idx_lock:
             self.dir.mkdir(parents=True, exist_ok=True)
-            (self.dir / "echo_index.json").write_text(json.dumps(self._idx), encoding="utf-8")
+            atomic_write(self.dir / "echo_index.json", json.dumps(self._idx))
 
     def _owner(self) -> dict[str, tuple[str, str]]:
         """lightrag chunk id -> (echo chunk id, version id) over every indexed version."""
@@ -117,7 +118,11 @@ class KnowledgeGraph:
             return "off"
         try:
             with self._write:
+                if vid in self._index():
+                    return "done"
                 chunks = store.chunks_of(vid)
+                if not chunks:
+                    return "failed"
                 texts = [withhold_instructions(c["text"]) if c["flagged"] else c["text"] for c in chunks]
                 from lightrag.utils import sanitize_text_for_encoding
                 from lightrag.utils_pipeline import make_custom_chunk_id

@@ -8,7 +8,7 @@ a curated dataset adapted on the Adaption platform — with the result measured,
 document version ──► Adaption model compiles memory once (exact facts + decision narratives, each with a verbatim
                      excerpt checked against its source chunk; unsupported items dropped)
                          │
-new activity ──────► candidates: sentence similarity (local) / BM25 (cloud) + compiled-memory recall
+new activity ──────► candidates: sentence similarity (local) / lexical passage overlap (cloud) + compiled-memory recall
                          │
                      Adaption model judges each candidate with the ACTIVE POLICY's worked examples
                          │

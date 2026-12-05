@@ -191,6 +191,17 @@ def test_paste_ingest_shows_chunks_and_discovery_finishes(client, admin):
     assert c["version"]["title"] == "Pool note"
 
 
+def test_discovery_can_resume_after_commit_without_enqueue(client, admin, api_env, monkeypatch):
+    with monkeypatch.context() as m:
+        m.setattr(api_env, "enqueue", lambda *_a, **_kw: None)
+        v = paste(client, admin)
+    assert v["discovery_status"] == "pending"
+    api_env.resume_pending()
+    wait_pool()
+    saved = client.get(f"/api/versions/{v['id']}", headers=admin).json()
+    assert saved["embed_status"] == saved["discovery_status"] == "done"
+
+
 def test_paste_validation_errors_are_422(client, admin):
     assert client.post("/api/documents/text", json={**PASTE, "kind": "bogus"}, headers=admin).status_code == 422
     assert client.post("/api/documents/text", json={**PASTE, "occurred_at": "nope"}, headers=admin).status_code == 422
@@ -213,6 +224,8 @@ def test_new_version_over_http_and_history_scope(client, admin):
     asof = client.post("/api/search", json={"question": "weekly status reports cadence", "as_of": "2026-08-01"}, headers=admin).json()
     assert asof["scope"] == "as of 2026-08-01" and {h["version"]["n"] for h in asof["hits"]} == {1}
     assert client.post("/api/search", json={"question": "cadence", "as_of": "soon"}, headers=admin).status_code == 422
+    assert client.post("/api/search", json={"question": "cadence", "as_of": "20260801"}, headers=admin).status_code == 422
+    assert client.get(f"/api/documents/{v1['doc_id']}/changes?frm=unknown", headers=admin).status_code == 422
 
 
 def test_archive_and_delete_flow(client, admin):
@@ -248,6 +261,17 @@ def test_status_reports_embedding_and_counts(client, admin):
     s = client.get("/api/status", headers=admin).json()
     assert s["documents"] == 1 and s["embedding"]["model"] == "fake-embed" and s["retrieval_mode"].startswith("hybrid")
     assert s["pending"] == {"embeddings": 0, "discovery": 0} and s["limits"]["file_mb"] == 5
+
+
+def test_retry_reindexes_existing_documents_after_model_change(client, admin, fake_embed):
+    paste(client, admin)
+    wait_pool()
+    fake_embed.model = "replacement-model"
+    assert client.get("/api/status", headers=admin).json()["embedded"] == 0
+    assert client.post("/api/embeddings/retry", headers=admin).json() == {"queued": 1}
+    wait_pool()
+    s = client.get("/api/status", headers=admin).json()
+    assert s["embedded"] == s["chunks"] > 0
 
 
 def test_discovery_card_end_to_end_over_http(client, admin, llm):

@@ -52,11 +52,11 @@ class Embedder:
                                                                 "truncate": False, "keep_alive": "60m"}, timeout=60)
                     r.raise_for_status()
                     out.extend(r.json()["embeddings"])
-            except (httpx.HTTPError, KeyError, ValueError) as e:
+                v = np.asarray(out, dtype=np.float32)
+            except (httpx.HTTPError, KeyError, TypeError, ValueError) as e:
                 self.ok, self.error = False, type(e).__name__
                 raise RuntimeError(f"embedding failed: {type(e).__name__}") from None
-        v = np.asarray(out, dtype=np.float32)
-        if v.ndim != 2 or len(v) != len(texts) or not np.isfinite(v).all():
+        if v.ndim != 2 or len(v) != len(texts) or not v.shape[1] or not np.isfinite(v).all():
             self.ok, self.error = False, "bad vectors"
             raise RuntimeError("embedding returned invalid vectors")
         norms = np.linalg.norm(v, axis=1, keepdims=True)
@@ -130,13 +130,12 @@ def semantic(store: Store, qvec: np.ndarray | None, versions: dict, limit: int =
     if qvec is None or not versions or not EMBED.model:
         return []
     with store.conn() as c:
-        rows = c.execute("SELECT id, emb FROM chunks WHERE emb IS NOT NULL AND emb_model=? AND version_id IN"
-                         " (SELECT value FROM json_each(?))", (EMBED.model, json.dumps(list(versions)))).fetchall()
+        rows = c.execute("SELECT id, emb FROM chunks WHERE emb_model=? AND length(emb)=? AND version_id IN"
+                         " (SELECT value FROM json_each(?))",
+                         (EMBED.model, qvec.size * np.dtype(np.float32).itemsize, json.dumps(list(versions)))).fetchall()
     if not rows:
         return []
     m = np.frombuffer(b"".join(r["emb"] for r in rows), dtype=np.float32).reshape(len(rows), -1)
-    if m.shape[1] != qvec.shape[0]:
-        return []  # vectors from another model/dimension: ignored until re-indexed
     sims = m @ qvec
     top = np.argsort(-sims)[:limit]
     return [{"chunk_id": rows[i]["id"], "cosine": round(float(sims[i]), 4)} for i in top]
@@ -162,11 +161,14 @@ def search(store: Store, text: str, versions: dict, k: int = 8, per_version: int
     if "semantic" not in use:
         qvec = None
     elif isinstance(qvec, str):
-        qvec = query_vec(text)
+        qvec = query_vec(text) if versions else None
     sem = semantic(store, qvec, versions)
     t2 = time.perf_counter()
     fused: dict[str, dict] = {}
-    gl = [{"chunk_id": c} for c in (graph or [])]
+    graph_ids = list(dict.fromkeys(graph or []))
+    ids = list(dict.fromkeys([h["chunk_id"] for h in lex + sem] + graph_ids))
+    chunks = store.chunks_by_ids(ids, include_archived=False)
+    gl = [{"chunk_id": cid} for cid in graph_ids if cid in chunks and chunks[cid]["version_id"] in versions]
     for name, lst in (("lexical", lex), ("semantic", sem), ("graph", gl)):
         for rank, h in enumerate(lst, 1):
             f = fused.setdefault(h["chunk_id"], {"chunk_id": h["chunk_id"], "rrf": 0.0})
@@ -176,7 +178,9 @@ def search(store: Store, text: str, versions: dict, k: int = 8, per_version: int
     order = sorted(fused.values(), key=lambda f: -f["rrf"])
     hits, count = [], {}
     for f in order:
-        ch = store.chunk(f["chunk_id"])
+        ch = chunks.get(f["chunk_id"])
+        if ch is None:
+            continue  # removed or archived after the rank lists were produced
         vid = ch["version_id"]
         if count.get(vid, 0) >= per_version:
             continue  # diversity: at most `per_version` chunks from one version

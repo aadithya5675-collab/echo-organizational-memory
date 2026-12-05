@@ -42,14 +42,18 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(body, chunk_id UNINDEXE
 CREATE TABLE IF NOT EXISTS memory_items(
   id TEXT PRIMARY KEY, chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL,
   quote TEXT NOT NULL, method TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS memory_items_chunk ON memory_items(chunk_id);
 CREATE TABLE IF NOT EXISTS reviews(
   id TEXT PRIMARY KEY, discovery_id TEXT NOT NULL REFERENCES discoveries(id) ON DELETE CASCADE,
   verdict TEXT NOT NULL, corrected_relation TEXT, reason TEXT, reviewer TEXT NOT NULL, created_at TEXT NOT NULL,
   approved_by TEXT, approved_at TEXT);
+CREATE INDEX IF NOT EXISTS reviews_discovery ON reviews(discovery_id);
 CREATE TABLE IF NOT EXISTS memory_entries(
   id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL, data TEXT NOT NULL,
   excerpt TEXT NOT NULL);
+CREATE INDEX IF NOT EXISTS memory_entries_version ON memory_entries(version_id);
+CREATE INDEX IF NOT EXISTS memory_entries_chunk ON memory_entries(chunk_id);
 CREATE TABLE IF NOT EXISTS memory_status(
   version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE, policy TEXT NOT NULL, status TEXT NOT NULL,
   entries INTEGER NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0, terms TEXT, provider TEXT, model TEXT,
@@ -60,6 +64,7 @@ CREATE TABLE IF NOT EXISTS discoveries(
   old_version TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE, score REAL NOT NULL, signals TEXT NOT NULL,
   sources TEXT NOT NULL, insight TEXT, mode TEXT NOT NULL, status TEXT NOT NULL, created_at TEXT NOT NULL,
   feedback TEXT, feedback_by TEXT, UNIQUE(new_version, old_version));
+CREATE INDEX IF NOT EXISTS discoveries_old_version ON discoveries(old_version);
 """
 
 # Pattern-based memory extraction: exact sentences, labelled as such; a hint for people, not verified truth.
@@ -76,18 +81,18 @@ class Store:
         self.root = root
         root.mkdir(parents=True, exist_ok=True)
         self.path = root / "echo.sqlite"
-        with self.conn() as c:
+        with closing(sqlite3.connect(self.path, timeout=15)) as c:
+            c.execute("PRAGMA journal_mode=WAL")
             c.executescript(SCHEMA)
 
     @contextmanager
-    def conn(self):
-        """One connection per operation, one transaction: commit on success, roll back on any error."""
+    def conn(self, *, write: bool = False):
+        """Reserve the writer lock before any reads in a read-modify-write transaction."""
         with closing(sqlite3.connect(self.path, timeout=15)) as c:
             c.row_factory = sqlite3.Row
-            c.execute("PRAGMA journal_mode=WAL")
             c.execute("PRAGMA foreign_keys=ON")
-            c.execute("PRAGMA busy_timeout=15000")
             with c:
+                c.execute("BEGIN IMMEDIATE" if write else "BEGIN")
                 yield c
 
     # ---------- writes ----------
@@ -118,7 +123,8 @@ class Store:
                 "author": text("author", 60), "note": text("note", 200), "doc_key": key,
                 "source_name": text("source_name", 120), "source_type": meta.get("source_type") or "text"}
 
-    def add(self, meta: dict, segments: list[dict], user: str | None = None, version_of: str | None = None) -> dict:
+    def add(self, meta: dict, segments: list[dict], user: str | None = None, version_of: str | None = None,
+            *, discover: bool = False) -> dict:
         """Register one immutable version. `version_of` = an existing document id to extend (explicit, never guessed
         from the title). Returns the version summary plus `duplicate: True` if identical content was already there."""
         m = self._meta(meta)
@@ -127,9 +133,7 @@ class Store:
         chunks = chunk(segments)
         if not chunks:
             raise IngestError("No text to index.")
-        with self.conn() as c:
-            if c.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] + len(chunks) > MAX_CHUNKS:
-                raise IngestError("Workspace is full (chunk limit reached).")
+        with self.conn(write=True) as c:
             if version_of:
                 doc = c.execute("SELECT * FROM documents WHERE id=? AND workspace=?", (version_of, WORKSPACE)).fetchone()
                 if not doc:
@@ -156,13 +160,16 @@ class Store:
             prev = doc["active_version"]
             if prev and c.execute("SELECT sha256 FROM versions WHERE id=?", (prev,)).fetchone()["sha256"] == sha:
                 return {**self.version(prev, c), "duplicate": True}
+            if c.execute("SELECT COUNT(*) FROM chunks").fetchone()[0] + len(chunks) > MAX_CHUNKS:
+                raise IngestError("Workspace is full (chunk limit reached).")
             vid = uuid.uuid4().hex
             n = (c.execute("SELECT MAX(n) FROM versions WHERE doc_id=?", (doc["id"],)).fetchone()[0] or 0) + 1
             c.execute("INSERT INTO versions(id, doc_id, n, title, kind, occurred_at, author, source_name, source_type, sha256,"
-                      " chars, pages, supersedes, note, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
+                      " chars, pages, supersedes, note, created_at, created_by, discovery_status)"
+                      " VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
                       (vid, doc["id"], n, m["title"], m["kind"], m["occurred_at"], m["author"], m["source_name"],
                        m["source_type"], sha, len(full), sum(1 for s in segments if s["page"]) or None, prev, m["note"],
-                       now_iso(), user))
+                       now_iso(), user, "pending" if discover else "skipped"))
             t = now_iso()
             for ch in chunks:
                 cid = f"{vid[:12]}-{ch['ordinal']:03d}"
@@ -197,9 +204,9 @@ class Store:
 
     def delete(self, doc_id: str) -> bool:
         """Permanent: versions, chunks, FTS rows, vectors, memory items and discovery cards that cite it."""
-        with self.conn() as c:
+        with self.conn(write=True) as c:
             ids = [r[0] for r in c.execute("SELECT c.id FROM chunks c JOIN versions v ON v.id=c.version_id WHERE v.doc_id=?", (doc_id,))]
-            c.executemany("DELETE FROM chunks_fts WHERE chunk_id=?", [(i,) for i in ids])
+            c.execute("DELETE FROM chunks_fts WHERE chunk_id IN (SELECT value FROM json_each(?))", (json.dumps(ids),))
             c.execute("DELETE FROM memory_fts WHERE version_id IN (SELECT id FROM versions WHERE doc_id=?)", (doc_id,))
             # cards cite secondary sources by chunk id inside JSON (no FK), so remove every card citing ANY of these chunks
             c.execute("DELETE FROM discoveries WHERE EXISTS (SELECT 1 FROM json_each(discoveries.sources) s"
@@ -211,7 +218,7 @@ class Store:
                     provider: str | None, model: str | None, error: str | None = None) -> bool:
         """Replace a version's compiled memory in one transaction. Refused if the version or a cited chunk is gone or
         the document is archived (an extraction that finished after a delete never resurrects anything)."""
-        with self.conn() as c:
+        with self.conn(write=True) as c:
             ok = c.execute("SELECT 1 FROM versions v JOIN documents d ON d.id=v.doc_id WHERE v.id=? AND d.workspace=?"
                            " AND d.archived=0", (vid, WORKSPACE)).fetchone()
             live = {r[0] for r in c.execute("SELECT id FROM chunks WHERE version_id=?", (vid,))}
@@ -263,21 +270,44 @@ class Store:
     def save_discovery(self, card: dict) -> bool:
         """Saves only if every cited chunk still exists in a non-archived document (a scan may race a delete)."""
         ids = [s["chunk_id"] for s in card["sources"]]
-        with self.conn() as c:
+        with self.conn(write=True) as c:
             state = self._sources_state(c, ids)
             if not ids or len(state) != len(set(ids)) or any(r["archived"] for r in state.values()):
                 return False
             return c.execute(
                 "INSERT INTO discoveries(id, new_version, old_version, score, signals, sources, insight, mode, status,"
                 " created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
-                # a rescan replaces a card saved while the model was off with the model's verdict; judged or reviewed cards stay
+                # A rescan can refresh retrieval-only evidence or replace it with the AI verdict.
                 " ON CONFLICT(new_version, old_version) DO UPDATE SET score=excluded.score, signals=excluded.signals,"
                 " sources=excluded.sources, insight=excluded.insight, mode=excluded.mode, status=excluded.status"
-                " WHERE discoveries.mode LIKE 'retrieval-only%' AND excluded.mode NOT LIKE 'retrieval-only%' AND discoveries.feedback IS NULL"
+                " WHERE discoveries.mode LIKE 'retrieval-only%' AND discoveries.feedback IS NULL"
+                " AND (excluded.mode NOT LIKE 'retrieval-only%' OR discoveries.status='superseded'"
+                " OR (json_extract(excluded.signals, '$.lexical_method') IS NOT NULL"
+                " AND json_extract(discoveries.signals, '$.lexical_method') IS NOT json_extract(excluded.signals, '$.lexical_method')))"
                 " AND NOT EXISTS(SELECT 1 FROM reviews r WHERE r.discovery_id=discoveries.id)",
                 (uuid.uuid4().hex, card["new_version"], card["old_version"], card["score"], json.dumps(card["signals"]),
                  json.dumps(card["sources"]), json.dumps(card.get("insight")) if card.get("insight") else None,
                  card["mode"], card["status"], now_iso())).rowcount > 0
+
+    @staticmethod
+    def _unreviewed_lexical_cards() -> str:
+        return ("discoveries.status='shown' AND discoveries.mode LIKE 'retrieval-only%' AND discoveries.feedback IS NULL"
+                " AND json_extract(discoveries.signals, '$.mode') LIKE 'lexical%'"
+                " AND NOT EXISTS(SELECT 1 FROM reviews r WHERE r.discovery_id=discoveries.id)")
+
+    def supersede_lexical_matches(self, vid: str, selected: list[str]):
+        with self.conn() as c:
+            c.execute("UPDATE discoveries SET status='superseded' WHERE new_version=? AND "
+                      + self._unreviewed_lexical_cards()
+                      + " AND old_version NOT IN (SELECT value FROM json_each(?))", (vid, json.dumps(selected)))
+
+    def pending_lexical_refresh(self, method: str) -> list[str]:
+        with self.conn() as c:
+            return [r[0] for r in c.execute(
+                "SELECT DISTINCT new_version FROM discoveries JOIN versions v ON v.id=new_version"
+                " JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND d.archived=0 AND "
+                + self._unreviewed_lexical_cards() + " AND json_extract(signals, '$.lexical_method') IS NOT ?",
+                (WORKSPACE, method))]
 
     def feedback(self, did: str, value: str, user: str) -> bool:
         with self.conn() as c:  # recorded for people only: it never edits sources and never trains anything
@@ -285,7 +315,7 @@ class Store:
 
     # ---------- reviewer corrections (queue only: nothing trains or changes sources automatically) ----------
     def add_review(self, did: str, verdict: str, corrected: str | None, reason: str, user: str) -> str | None:
-        with self.conn() as c:
+        with self.conn(write=True) as c:
             if not c.execute("SELECT 1 FROM discoveries WHERE id=?", (did,)).fetchone():
                 return None
             rid = uuid.uuid4().hex
@@ -385,13 +415,19 @@ class Store:
                                                " FROM chunks WHERE version_id=? ORDER BY ordinal", (vid,))]
 
     def chunk(self, cid: str) -> dict:
+        rows = self.chunks_by_ids([cid])
+        return rows[cid]
+
+    def chunks_by_ids(self, ids: list[str], *, include_archived: bool = True) -> dict[str, dict]:
+        if not ids:
+            return {}
         with self.conn() as c:
-            r = c.execute("SELECT c.id, c.version_id, c.ordinal, c.page, c.loc, c.heading, c.text, c.flagged FROM chunks c"
-                          " JOIN versions v ON v.id=c.version_id JOIN documents d ON d.id=v.doc_id"
-                          " WHERE c.id=? AND d.workspace=?", (cid, WORKSPACE)).fetchone()
-            if not r:
-                raise KeyError(cid)
-            return {**dict(r), "version": self.version(r["version_id"], c)}
+            rows = c.execute("SELECT c.id, c.version_id, c.ordinal, c.page, c.loc, c.heading, c.text, c.flagged FROM chunks c"
+                             " JOIN versions v ON v.id=c.version_id JOIN documents d ON d.id=v.doc_id"
+                             " WHERE c.id IN (SELECT value FROM json_each(?)) AND d.workspace=?"
+                             + ("" if include_archived else " AND d.archived=0"), (json.dumps(ids), WORKSPACE)).fetchall()
+            versions = {vid: self.version(vid, c) for vid in dict.fromkeys(r["version_id"] for r in rows)}
+            return {r["id"]: {**dict(r), "version": versions[r["version_id"]]} for r in rows}
 
     def eligible(self, history: bool = False, as_of: str | None = None, projects: list[str] | None = None,
                  exclude_project: str | None = None, before: str | None = None, exclude_doc: str | None = None) -> dict[str, dict]:
@@ -399,24 +435,35 @@ class Store:
         Default: current versions of non-archived documents. as_of: per document, the latest version whose event date
         is on or before that date (undated versions excluded). history: every version. before: event date strictly
         earlier (undated excluded, so no historical claim rests on an unknown date)."""
+        query = ("SELECT v.id, v.doc_id, v.n, v.title, v.kind, v.occurred_at, d.project, d.active_version"
+                 " FROM versions v JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND d.archived=0")
+        args = [WORKSPACE]
+        if projects:
+            query += " AND d.project IN (SELECT value FROM json_each(?))"
+            args.append(json.dumps(projects))
+        if exclude_project:
+            query += " AND d.project!=?"
+            args.append(exclude_project)
+        if exclude_doc:
+            query += " AND d.id!=?"
+            args.append(exclude_doc)
+        if before:
+            query += " AND v.occurred_at<?"
+            args.append(before)
+        if as_of:
+            query += " AND v.occurred_at<=?"
+            args.append(as_of)
+        elif not history:
+            query += " AND v.id=d.active_version"
         with self.conn() as c:
-            rows = c.execute("SELECT v.id, v.doc_id, v.n, v.title, v.kind, v.occurred_at, v.created_at, d.project,"
-                             " d.active_version FROM versions v JOIN documents d ON d.id=v.doc_id"
-                             " WHERE d.workspace=? AND d.archived=0", (WORKSPACE,)).fetchall()
+            rows = c.execute(query, args).fetchall()
         out: dict[str, dict] = {}
         best: dict[str, sqlite3.Row] = {}
         for r in rows:
-            if projects and r["project"] not in projects:
-                continue
-            if exclude_project and r["project"] == exclude_project or exclude_doc and r["doc_id"] == exclude_doc:
-                continue
-            if before and not (r["occurred_at"] and r["occurred_at"] < before):
-                continue
             if as_of:
-                if r["occurred_at"] and r["occurred_at"] <= as_of and (r["doc_id"] not in best or r["n"] > best[r["doc_id"]]["n"]):
+                if r["doc_id"] not in best or r["n"] > best[r["doc_id"]]["n"]:
                     best[r["doc_id"]] = r
-                continue
-            if history or r["id"] == r["active_version"]:
+            else:
                 best[r["id"]] = r
         for r in best.values():
             out[r["id"]] = {"version_id": r["id"], "doc_id": r["doc_id"], "n": r["n"], "title": r["title"], "kind": r["kind"],
@@ -438,15 +485,19 @@ class Store:
                 out.append(v)
         return sorted(out, key=lambda v: (v["occurred_at"] or "9999", v["n"]))
 
-    def stats(self) -> dict:
+    def stats(self, embedding_model: str | None = None) -> dict:
         with self.conn() as c:
             one = lambda q: c.execute(q, (WORKSPACE,)).fetchone()[0]  # noqa: E731
             base = " FROM chunks c JOIN versions v ON v.id=c.version_id JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND d.archived=0"
+            embedded = "SELECT COUNT(*)" + base + " AND c.emb IS NOT NULL"
+            if embedding_model is not None:
+                embedded += " AND c.emb_model=?"
+            embedding_args = (WORKSPACE,) if embedding_model is None else (WORKSPACE, embedding_model)
             return {"documents": one("SELECT COUNT(*) FROM documents WHERE workspace=? AND archived=0"),
                     "projects": one("SELECT COUNT(DISTINCT project) FROM documents WHERE workspace=? AND archived=0"),
                     "versions": one("SELECT COUNT(*) FROM versions v JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND d.archived=0"),
                     "chunks": one("SELECT COUNT(*)" + base),
-                    "embedded": one("SELECT COUNT(*)" + base + " AND c.emb IS NOT NULL"),
+                    "embedded": c.execute(embedded, embedding_args).fetchone()[0],
                     "discoveries": one("SELECT COUNT(*) FROM discoveries x JOIN versions v ON v.id=x.new_version JOIN documents d"
                                        " ON d.id=v.doc_id WHERE d.workspace=? AND x.status='shown'"),
                     "project_names": [r[0] for r in c.execute("SELECT DISTINCT project FROM documents WHERE workspace=?"
@@ -457,3 +508,11 @@ class Store:
         with self.conn() as c:
             return [r[0] for r in c.execute(f"SELECT id FROM versions WHERE {field} IN ({','.join('?' * len(values))})"
                                             " ORDER BY created_at", values)]
+
+    def versions_needing_embeddings(self, model: str | None) -> list[str]:
+        with self.conn() as c:
+            return [r[0] for r in c.execute(
+                "SELECT v.id FROM versions v JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND d.archived=0"
+                " AND (v.embed_status IN ('pending', 'failed') OR (? IS NOT NULL AND EXISTS"
+                " (SELECT 1 FROM chunks ch WHERE ch.version_id=v.id AND (ch.emb IS NULL OR ch.emb_model IS NOT ?))))"
+                " ORDER BY v.created_at", (WORKSPACE, model, model))]
