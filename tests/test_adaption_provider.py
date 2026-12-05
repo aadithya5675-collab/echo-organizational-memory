@@ -83,7 +83,21 @@ def test_second_transient_failure_gives_up(adaption):
     assert len(calls) == 2
 
 
-@pytest.mark.parametrize("resp,reason", [(completion(finish="length"), "truncated"), (completion(refusal="no"), "refused"),
+def test_truncated_schema_reply_is_retried_once_in_json_object_mode(adaption):
+    calls = adaption(Resp(200, completion(content='{"ok":' + chr(10) * 3, finish="length")), Resp(200, completion()))
+    obj, meta = ai.chat("sys", "u", SCHEMA, 300)
+    assert obj == {"ok": "yes"} and meta["json_object_fallback"] is True and meta["prompt_tokens"] == 240
+    assert calls[1]["body"]["response_format"] == {"type": "json_object"} and "JSON schema" in calls[1]["body"]["messages"][0]["content"]
+
+
+def test_truncated_twice_is_an_error(adaption):
+    calls = adaption(Resp(200, completion(finish="length")), Resp(200, completion(finish="length")), Resp(200, completion()))
+    with pytest.raises(ai.AIError, match="truncated"):
+        ai.chat("s", "u", SCHEMA)
+    assert len(calls) == 2
+
+
+@pytest.mark.parametrize("resp,reason", [(completion(refusal="no"), "refused"),
                                          (completion(content="  "), "empty"), (completion(content="not json"), "JSONDecodeError")])
 def test_truncated_refused_empty_or_malformed_replies_are_errors(adaption, resp, reason):
     adaption(Resp(200, resp))

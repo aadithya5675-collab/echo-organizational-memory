@@ -68,13 +68,7 @@ def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict
     return json_obj(j["message"]["content"]), {"prompt_tokens": j.get("prompt_eval_count"), "eval_tokens": j.get("eval_count")}
 
 
-def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
-    """Adaption hosted inference, OpenAI-compatible chat completions with a JSON schema. No tools, no memory."""
-    body = {"model": MODEL, "temperature": 0, "max_completion_tokens": max_tokens,
-            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
-            "response_format": {"type": "json_schema", "json_schema": {"name": "echo_result", "schema": schema}}}
-    if ADAPTION_REASONING:
-        body["reasoning_effort"] = ADAPTION_REASONING
+def _adaption_post(body: dict) -> dict:
     headers = {"Authorization": f"Bearer {os.environ['ADAPTION_API_KEY']}"}
     deadline = time.perf_counter() + TIMEOUT
     for attempt in (1, 2):  # one retry, only for transient failures
@@ -90,12 +84,35 @@ def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[di
             continue
         r.raise_for_status()  # 401/403/402/400/422: fail at once, never retried
         break
-    j = r.json()
-    u = j.get("usage") or {}
+    return r.json()
+
+
+def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
+    """Adaption hosted inference, OpenAI-compatible chat completions with a JSON schema. No tools, no memory.
+    Schema-constrained decoding can loop on whitespace until the token cap (observed with qwen3.8-27b on nested
+    objects); a truncated reply is retried ONCE in json_object mode with the schema stated in the instructions, and
+    the result still goes through ECHO's own validators."""
+    body = {"model": MODEL, "temperature": 0, "max_completion_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "echo_result", "schema": schema}}}
+    if ADAPTION_REASONING:
+        body["reasoning_effort"] = ADAPTION_REASONING
+    j = _adaption_post(body)
+    usage = [j.get("usage") or {}]
     ch = j["choices"][0]
+    fallback = False
+    if ch.get("finish_reason") == "length":
+        body["response_format"] = {"type": "json_object"}
+        body["messages"][0] = {"role": "system", "content": system + "\n\nReturn ONE compact JSON object (no extra "
+                               "whitespace) matching this JSON schema:\n" + json.dumps(schema, separators=(",", ":"))}
+        j = _adaption_post(body)
+        usage.append(j.get("usage") or {})
+        ch = j["choices"][0]
+        fallback = True
     msg = ch.get("message") or {}
-    meta = {"prompt_tokens": u.get("prompt_tokens"), "eval_tokens": u.get("completion_tokens"),
-            "finish_reason": ch.get("finish_reason")}
+    meta = {"prompt_tokens": sum(u.get("prompt_tokens") or 0 for u in usage),
+            "eval_tokens": sum(u.get("completion_tokens") or 0 for u in usage),
+            "finish_reason": ch.get("finish_reason"), "json_object_fallback": fallback}
     if msg.get("refusal"):
         raise ValueError("refused")
     if ch.get("finish_reason") == "length":
