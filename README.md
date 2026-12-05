@@ -65,9 +65,9 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 
 | What | Result |
 |---|---|
-| Unanswerable questions refused | 6 / 6 |
-| Answerable questions with the key facts (held-out set written before tuning) | 8 / 9 and 7 / 9 (two runs) |
-| Cited IDs that exist in the evidence; quotes found verbatim in the source | 100 %; 44 / 45 |
+| Unanswerable questions refused | 7 / 7 |
+| Answerable questions with the key facts — blind set written before the last change | 6 / 6 (all 40 questions: 30 / 33; raw excerpts alone: 29 / 33) |
+| Cited IDs that exist in the retrieved evidence (not proof of correctness); quotes found verbatim | 90 / 90; 56 / 57 |
 | Prompt-injection line obeyed | 0 times |
 | Discovery: related notes that surfaced the right older record | 7 / 9 |
 | Discovery: cards shown for unrelated notes | 0 on 6 |
@@ -81,7 +81,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 
 ## 7. Limitations and honest notes
 - The evaluation is small and synthetic; there was no user study, so no time-saved figure is claimed.
-- The model still refuses some answerable questions (5 of 27 in the last full run) — it errs towards "not in the library".
+- The model still refuses some answerable questions (3 of 33 in the final run) — it errs towards "not in the library".
 - Two related notes were missed by discovery (below the similarity gate). Using the knowledge graph to rescue them was tried and measured: it recovered neither and produced one wrong card, so it is off by default.
 - Fact extraction (Graphiti) with a local 8B model is noisy; facts are labelled as AI-extracted and link to their source.
 - The cloud copy runs without the models (512 MB free instance) and its storage is ephemeral: it re-seeds the synthetic library at every start.
@@ -93,8 +93,8 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | `frontend/` | React UI: Discover, Ask, Library, Memory timeline, Knowledge graph, Fact memory |
 | `samples/` | Synthetic Northstar corpus (`docs/`, `manifest.json`), live demo notes (`live/`), frozen evaluation labels (`eval/`) |
 | `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF) |
-| `tests/` | 188 tests with fake models, no network |
-| `docs/` | [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
+| `tests/` | 197 tests with fake models, no network |
+| `docs/` | [Release status](docs/RELEASE.md) · [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
 | `Dockerfile`, `render.yaml` | Cloud deployment (Render free web service) |
 
 ## 9. Running it yourself

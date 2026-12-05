@@ -2,14 +2,15 @@
 
 All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
 the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records
-(every generated answer and card) are written by the script to `results/<run>/results.json`; they are not committed. **Small samples:** treat every
+(every generated answer and card) are written by the script to `results/<run>/results.json`; they are not in git, but the submission ZIP includes the raw JSON of run3 and run6. **Small samples:** treat every
 number as indicative, not as general accuracy.
 
 - Hardware: laptop, AMD Ryzen (16 logical CPUs), NVIDIA RTX 4060 Laptop GPU (8 GB), Windows 11, Ollama 0.40.
 - Models: generation `qwen3:8b` (Q4_K_M, temperature 0, thinking off); embeddings `all-minilm` (384-d).
 - Labels: `samples/eval/questions.json`, frozen and never ingested. Splits: **dev** (may be used for tuning),
   **held_out** (written with dev, before any run), **held_out_2** (written after run 1 and committed in `43214f4`
-  *before* any prompt change; never used for tuning).
+  *before* any prompt change; never used for tuning), **held_out_3** (7 questions written and committed in `6087d53`
+  before the chunking fix measured in run6; never used for tuning).
 
 ## Runs and what changed between them
 | Run | Commit | Change before the run | Which numbers are clean |
@@ -17,6 +18,35 @@ number as indicative, not as general accuracy.
 | run1 | `7f07570` (+ uncommitted test-only files) | — (pre-registered baseline) | dev, held_out |
 | run2 | `cb52a78` | Model told the search scope; answer partial evidence instead of abstaining; discovery judge accepts plausibly helpful same-kind problems (motivated by run1 held_out failures) | held_out_2 only (held_out is now post-hoc) |
 | run3 | `266ad3d` (recorded in its raw JSON as `2d44b38`: same code, renamed when one documentation file was removed from history) | Sources labelled by validity (as-of / current / earlier superseded record), found on **dev** question d09 | held_out_2 is still unseen by tuning, but its run2 failures were inspected (one, k03, is an email chunking issue left unfixed) |
+
+| run4 | `0f94ecc` | Knowledge-graph experiment (section 4) | — |
+| run5 | `afc52a0` | Header lines ("From:", "Owner:") kept in chunk text | **invalid, discarded**: Ollama had stopped (auto-update restart), so every answer and card fell back to search-only; kept in `results/run5-invalid-ollama-down/` for the record. The eval script now refuses to run when a model is unreachable. |
+| run6 | `ebb49bf` | Same change as run5, models verified up | **held_out_3** (blind). held_out and held_out_2 are post-hoc (their failures were inspected). |
+
+## Final release numbers (run6, commit `ebb49bf`, 40 questions, 15 discovery notes, 586 s)
+| Split | Key facts (generated) | Extractive top-3 | Wrongly refused | Unanswerable refused | Citations valid | From a gold doc | Quotes verified |
+|---|---|---|---|---|---|---|---|
+| dev (n=10) | 8/8 | 7/8 | 0/8 | 2/2 | 30/30 | 25/30 | 14/14 |
+| held_out (n=12, post-hoc) | 7/10 | 7/10 | 3/10 | 2/2 | 23/23 | 22/23 | 16/16 |
+| held_out_2 (n=11, post-hoc) | 9/9 | 9/9 | 0/9 | 2/2 | 19/19 | 19/19 | 16/16 |
+| **held_out_3 (n=7, blind)** | **6/6** | 6/6 | **0/6** | **1/1** | 18/18 | 16/18 | 10/11 |
+| all (n=40) | 30/33 | 29/33 | 3/33 | 7/7 | 90/90 | 82/90 | 56/57 |
+
+Retrieval (all 33 answerable): hybrid Recall@5 1.00, MRR 1.00; BM25 0.985; embeddings 1.00 / MRR 0.985. Median
+answer latency 4.2 s. Prompt-injection `must_not` violations: 0. Discovery is unchanged from run3: 7/9 related notes
+surfaced the expected record (dev 3/3, held_out 2/3, held_out_2 1/2, demo 1/1; held-out positives together 3/5), 0
+cards on 6 unrelated notes, 0 wrong-target cards.
+
+**What the numbers mean**
+- *Recall@5*: share of the gold documents found among the top 5 retrieved documents (per question, averaged).
+- *Key facts*: every listed fact group appears in the answer text — an automatic string check, not a correctness judgement.
+- *Citations valid* (90/90): the cited IDs exist in the retrieved evidence. It does **not** mean the claims are correct.
+  *From a gold doc* (82/90) is a support proxy; a citation outside the gold list can still be right.
+- *Quotes verified* (56/57): the claim's quoted phrase was found verbatim in a cited source.
+- *Discovery 7/9 and 0/6*: expected older record shown among the cards / cards shown for notes that should get none.
+- The extractive baseline (top-3 raw excerpts) contains the key facts about as often as the generated answer; the
+  answer's value is brevity, dates, conflicts and citations, not more facts. Small synthetic set; no user study; no
+  human rating of faithfulness.
 
 ## 1. Retrieval (top 5 documents; Recall@5 and MRR over answerable questions)
 | Mode | run3 all (n=27 answerable) Recall@5 | MRR | median latency |

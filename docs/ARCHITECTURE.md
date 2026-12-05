@@ -65,6 +65,10 @@ flowchart TD
 
 ## Reliability
 - Writes are one SQLite transaction (WAL, foreign keys, busy timeout); a failed upload leaves nothing behind.
+- Deleting a document removes, in the same transaction, every discovery card that cites any of its chunks (not only the
+  primary pair); saving a card re-checks that every cited chunk still exists and is not archived; reading re-validates
+  all cited sources and marks a card stale if any of them has a newer version. Scope: application access — no claim of
+  physical erasure from disk or backups.
 - Lexical search works the moment a document is committed; embeddings and discovery run after, on one worker, and
   are resumed at startup if the process stopped. Knowledge-graph and fact extraction (minutes per document with a
   local model) run on a second, slow worker, so a new upload's discovery card never waits for them. Their status is visible per version (`pending/done/failed/off`).
@@ -90,7 +94,7 @@ the owner's request.
 | API, auth, UI, library, upload, versions, timeline | yes | yes |
 | BM25 search, as-of and history queries | yes | yes |
 | Embeddings (`all-minilm`) and generative AI (`qwen3:8b`) | yes (Ollama) | **no** — `ECHO_LLM_PROVIDER=off`, `ECHO_EMBED_MODEL=off` |
-| Discovery | semantic gate + AI experience cards | lexical gate + retrieval-only cards (excerpts, shared terms; no generated text) |
+| Discovery | semantic gate + AI experience cards | lexical gate + retrieval-only cards labelled "possible match — not AI-verified" (shared words can point at the wrong record: the demo Nova note matches the certificate incident there, not the retrospective) |
 | Storage | SQLite in `data/echo`, persistent | SQLite on the instance's **ephemeral** disk |
 
 Why no model in the cloud: the free instance has 512 MB of RAM; `qwen3:8b` needs about 5 GB and even the embedding
