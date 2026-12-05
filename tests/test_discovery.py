@@ -268,3 +268,113 @@ def test_validate_card_rejects_garbage():
     assert discovery.validate_card({}, {})[0] is None
     assert discovery.validate_card({"relation": "not_related"}, {}) == ({"related": False}, [])
     assert discovery.validate_card("nope", {})[0] is None
+
+
+# ---- grounding: IDs alone must not establish support ----
+PACK = {"C1": {"text": "The conveyor stopped because the sensor cable was unplugged during cleaning."},
+        "H1": {"text": "The coolant pump clogged with swarf; flushing the line restored flow."}}
+
+
+def _good():
+    return {"relation": "same_kind_of_problem", "headline": "Horizon pump clog",
+            "current_problem": {"text": "Conveyor stopped, sensor cable unplugged.", "ids": ["C1"],
+                                "quote": "The conveyor stopped because the sensor cable was unplugged"},
+            "past_problem": {"text": "Coolant pump clogged with swarf.", "ids": ["H1"], "quote": "The coolant pump clogged with swarf"},
+            "tried": [{"action": "Flushed the line", "outcome": "worked", "ids": ["H1"],
+                       "quote": "flushing the line restored flow"}],
+            "why_relevant": {"text": "Conveyor stopped while the coolant pump clogged with swarf.", "ids": ["C1", "H1"],
+                             "c_quote": "the conveyor stopped because the sensor cable", "h_quote": "coolant pump clogged with swarf"},
+            "differences": "Different causes.", "suggestion": "Check the line for blockages."}
+
+
+def test_fabricated_card_citing_valid_ids_is_rejected():
+    bad = {"relation": "same_kind_of_problem", "headline": "Motor", "differences": "-", "suggestion": "Check the motor.",
+           "current_problem": {"text": "motor burned out", "ids": ["C1"], "quote": "motor burned out completely today"},
+           "past_problem": {"text": "motor burned out", "ids": ["H1"], "quote": "motor burned out completely today"},
+           "tried": [{"action": "replaced motor", "outcome": "worked", "ids": ["H1"], "quote": "replaced the motor and it worked"}],
+           "why_relevant": {"text": "motor burned out", "ids": ["C1", "H1"], "c_quote": "motor burned out completely", "h_quote": "replaced the motor"}}
+    card, probs = discovery.validate_card(bad, PACK)
+    assert card is None and probs
+    # correct quotes but a claim that the quote does not support is also rejected
+    liar = _good()
+    liar["current_problem"]["text"] = "Motor burned out."
+    assert discovery.validate_card(liar, PACK)[0] is None
+
+
+def test_well_supported_card_is_accepted_with_quotes():
+    card, probs = discovery.validate_card(_good(), PACK)
+    assert probs == [] and card["current_problem"]["quote"].startswith("The conveyor")
+    assert card["tried"][0]["outcome"] == "worked" and card["why_relevant"]["h_quote"]
+
+
+def test_quote_must_come_from_a_cited_label_of_the_right_side():
+    g = _good()
+    g["current_problem"]["quote"] = "The coolant pump clogged with swarf"  # H text, cited as C
+    assert discovery.validate_card(g, PACK)[0] is None
+    g = _good()
+    g["past_problem"]["quote"] = "sensor cable unplugged"  # trivially short and not in H
+    assert discovery.validate_card(g, PACK)[0] is None
+
+
+def test_bad_tried_items_are_dropped_and_unstated_outcomes_downgraded():
+    g = _good()
+    g["tried"] = [{"action": "replaced motor", "outcome": "worked", "ids": ["H1"], "quote": "flushing the line restored flow"},
+                  {"action": "Pump clogged with swarf", "outcome": "worked", "ids": ["H1"], "quote": "The coolant pump clogged with swarf"},
+                  "junk"]
+    card, probs = discovery.validate_card(g, PACK)
+    assert probs == [] and [t["outcome"] for t in card["tried"]] == ["unclear"]  # first dropped, second downgraded
+
+
+def test_strict_types_do_not_crash():
+    for junk in ("x", 5, [], None, {"text": 1}):
+        g = _good()
+        g["current_problem"] = junk
+        assert discovery.validate_card(g, PACK)[0] is None
+    g = _good()
+    g["tried"] = "nope"
+    g["suggestion"] = ["x"]
+    assert discovery.validate_card(g, PACK)[0] is None
+
+
+def test_scan_rejects_an_unsupported_card_and_shows_retrieval_only(world):
+    st, _, new = world
+    bad = card()
+    bad["current_problem"]["text"] = "Motor burned out."
+    llm = Llm(lambda n: bad)
+    discovery.scan(st, new["id"], call=llm)
+    [d] = st.discoveries()
+    assert len(llm.calls) == 2 and d["insight"] is None and d["mode"] == "retrieval-only (AI reply failed validation)"
+
+
+# ---- memory-recall guard ----
+@pytest.mark.parametrize("embedded", [True, False])
+def test_memory_recalled_candidate_is_shown_only_with_a_validated_ai_card(store, fake_embed, monkeypatch, embedded):
+    old = add(store, "h-old", OLD, project="Horizon", occurred="2026-02-03")
+    new = add(store, "n-new", NEW, project="Nova", occurred="2026-11-20")
+    if embedded:
+        for v in (old, new):
+            index(store, v["id"], fake_embed)
+        monkeypatch.setattr(discovery, "COS_T", 2.0)  # nothing passes the normal gate ...
+        monkeypatch.setattr(discovery, "COS_MEM", 0.0)
+    else:
+        monkeypatch.setattr(discovery, "LEX_T", 2.0)
+    monkeypatch.setattr(discovery, "MEMORY_RECALL", True)
+    monkeypatch.setattr(store, "memory", lambda vid: {"terms": [], "entries": []})
+    monkeypatch.setattr(store, "memory_search", lambda q, hist, n: list(hist))  # ... but memory recalls the old record
+    ranked, _ = discovery.candidates(store, new["id"])
+    assert ranked and ranked[0]["memory_recalled"]
+
+    def run(llm, provider=None):
+        if provider:
+            monkeypatch.setattr(ai, "PROVIDER", provider)
+        discovery.scan(store, new["id"], call=llm)
+        return store.discoveries(include_hidden=True)
+
+    def boom(n):
+        raise ai.AIError("busy")
+    assert run(Llm(boom)) == []                                   # AI error
+    assert run(Llm(lambda n: card("C9", "H9"))) == []             # validation failure
+    assert run(Llm(lambda n: card()), provider="off") == []       # AI off
+    monkeypatch.setattr(ai, "PROVIDER", "ollama")
+    [d] = run(Llm(lambda n: card()))                              # validated related card is shown
+    assert d["status"] == "shown" and d["insight"]["relation"] == "same_kind_of_problem"

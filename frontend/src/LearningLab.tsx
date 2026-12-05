@@ -19,11 +19,17 @@ function PolicySection({ data, admin, onChanged }: { data: Learning; admin: bool
   const [pick, setPick] = useState(data.active_policy ?? data.policies[0]?.id ?? '')
   const [busy, setBusy] = useState(false)
   const [err, setErr] = useState('')
-  const set = async (id: string | null) => {
+  const chosen = data.policies.find((p) => p.id === pick)
+  const set = async (id: string | null, experiment = false) => {
+    if (experiment && chosen && !window.confirm(
+      `Policy "${chosen.id}" was ${chosen.status} by measurement${chosen.reason ? `: ${chosen.reason}` : ''}.
+
+` +
+        'Activating it changes the discovery judge for every scan and is recorded as an experiment. Continue?')) return
     setBusy(true)
     setErr('')
     try {
-      await api.setPolicy(id)
+      await api.setPolicy(id, experiment)
       onChanged()
     } catch (e) {
       setErr(errorMessage(e))
@@ -35,8 +41,18 @@ function PolicySection({ data, admin, onChanged }: { data: Learning; admin: bool
     <Card className="space-y-3" aria-label="Active judge policy">
       <h3 className="text-lg font-semibold">Active judge policy</h3>
       <p className="text-sm">
-        Current: <Chip>{data.active_policy ?? 'none (no worked examples)'}</Chip>
+        Chosen: <Chip>{data.active_policy ?? 'none (no worked examples)'}</Chip>
+        {data.experiment && <Chip tone="warning">experiment</Chip>}
       </p>
+      <p className="text-sm">
+        Effective (used by discovery): <Chip>{data.effective_policy ?? 'none'}</Chip>{' '}
+        <span className={muted}>
+          source: {data.override_source === 'env' ? 'ECHO_POLICY environment override' : data.override_source === 'file' ? 'admin choice' : 'none'}
+        </span>
+      </p>
+      {data.override_source === 'env' && data.effective_policy !== data.active_policy && (
+        <Banner tone="warn">The ECHO_POLICY environment variable overrides the choice made here.</Banner>
+      )}
       {admin && (
         <div className="flex flex-wrap items-end gap-2">
           <label className="block text-sm">
@@ -49,9 +65,15 @@ function PolicySection({ data, admin, onChanged }: { data: Learning; admin: bool
               ))}
             </select>
           </label>
-          <Button variant="primary" loading={busy} disabled={!pick || pick === data.active_policy} onClick={() => set(pick)}>
-            Activate
-          </Button>
+          {chosen?.status === 'promoted' ? (
+            <Button variant="primary" loading={busy} disabled={pick === data.active_policy} onClick={() => set(pick)}>
+              Activate
+            </Button>
+          ) : (
+            <Button loading={busy} disabled={!pick || pick === data.active_policy} onClick={() => set(pick, true)}>
+              Activate as experiment
+            </Button>
+          )}
           <Button disabled={busy || data.active_policy === null} onClick={() => set(null)}>
             Roll back to none
           </Button>
@@ -65,8 +87,15 @@ function PolicySection({ data, admin, onChanged }: { data: Learning; admin: bool
           {data.policies.map((p) => (
             <li key={p.id} className="rounded-lg border border-line p-3">
               <p className="text-sm font-semibold">
-                {p.id} {p.id === data.active_policy && <Chip tone="success">active</Chip>}
+                {p.id} <Chip tone={p.status === 'promoted' ? 'success' : p.status === 'rejected' ? 'danger' : 'warning'}>{p.status}</Chip>{' '}
+                {p.id === data.active_policy && <Chip tone="success">active</Chip>}
               </p>
+              {p.reason && (
+                <p className="mt-1 text-sm">
+                  {p.reason}
+                  {p.evidence && <span className={`font-mono text-xs ${muted}`}> ({p.evidence})</span>}
+                </p>
+              )}
               <dl className="mt-1 space-y-0.5">
                 <Row k="Source file">{p.source.file}</Row>
                 <Row k="Source rows">{p.source.rows}</Row>
@@ -108,7 +137,10 @@ function RunSection({ m }: { m: Manifest }) {
           </Row>
           <Row k="Run id">{m.run_id ?? 'not started'}</Row>
           {m.run_quote_credits !== undefined && <Row k="Run quote">{m.run_quote_credits} credits</Row>}
-          <Row k="Adapted rows">{m.adapted_rows ?? 'not received yet'}</Row>
+          <Row k="Original → adapted → accepted">
+            {m.seed_rows ?? '—'} → {m.adapted_rows ?? 'not received yet'} → {m.accepted_rows ?? '—'}
+            {m.rejected_rows !== undefined && ` (${m.rejected_rows} rejected)`}
+          </Row>
           {m.adapted_sha256 && (
             <Row k="Adapted SHA-256">
               <span title={m.adapted_sha256}>{short(m.adapted_sha256)}</span>

@@ -18,7 +18,7 @@ import traceback
 import uuid
 from concurrent.futures import Future, ThreadPoolExecutor
 from contextlib import asynccontextmanager
-from datetime import date
+from datetime import date, datetime, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -339,7 +339,7 @@ def me(request: Request):
 def status():
     st = store()
     s = st.stats(EMBED.model or "")
-    return {**s, "version": VERSION, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)},
+    return {**s, "version": VERSION, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE), "health": echo_ai.health()},
             "embedding": {"model": EMBED.model, "last_call_ok": EMBED.ok, "error": EMBED.error},
             "retrieval_mode": "hybrid (BM25 + embeddings, RRF)" if s["embedded"] else "lexical (BM25)",
             "pending": {"embeddings": len(st.pending_versions("embed_status", ("pending",))),
@@ -568,28 +568,51 @@ def approve_review(request: Request, rid: str):
 
 
 @app.get("/reviews/export")
-def export_reviews():
-    """Approved corrections as task rows (instruction/context/output) for the next adaptation cycle. Only approved
-    reviews of cards whose sources still exist; the operator decides whether to upload them (synthetic data only)."""
+def export_reviews(request: Request):
+    """Verified reviewer corrections as task rows for the next adaptation cycle (admin only; operator decides on upload).
+    Exported: approved reviews that say "incorrect" -> not_related, and approved corrections whose relation matches an
+    explanation whose cited labels all exist in the card's stored sources. Anything else is skipped, never relabelled."""
     from .discovery import CARD_SYSTEM
     from .ai import source_block
-    rows = []
-    for r in store().reviews():
-        if not r["approved_by"]:
+    if request.state.role != "admin":
+        raise HTTPException(403, "Admin only")
+    rows, skipped, seen = [], 0, set()
+    for r in store().reviews():  # one row per discovery: the first approved review that qualifies
+        if r["discovery_id"] in seen or not r["approved_by"]:
             continue
-        card = r["card"]
-        ctx = "\n\n".join(source_block(s["label"], store().chunk(s["chunk_id"])) for s in card["sources"])
-        out = dict(card["insight"] or {})
-        if r["verdict"] == "incorrect" and r["corrected_relation"] == "not_related":
+        card, rel = r["card"], r["corrected_relation"]
+        ins = card["insight"] or {}
+        labels = {s["label"] for s in card["sources"]}
+        if r["verdict"] == "incorrect" and rel == "not_related":
             out = {"relation": "not_related", "headline": "-", "current_problem": {"text": "-", "ids": []},
                    "past_problem": {"text": "-", "ids": []}, "tried": [], "why_relevant": {"text": "-", "ids": []},
                    "differences": "-", "suggestion": "-"}
-        elif r["corrected_relation"]:
-            out["relation"] = r["corrected_relation"]
-        out.pop("meta", None)
-        rows.append({"instruction": CARD_SYSTEM, "context": ctx, "output": json.dumps(out, ensure_ascii=False),
-                     "review_id": r["id"], "reason": r["reason"]})
-    return {"rows": rows, "note": "Approved reviewer corrections only. Upload to Adaption only with operator approval."}
+        elif rel and rel != "not_related" and ins.get("relation") == rel and _cited(ins) and _cited(ins) <= labels:
+            out = {k: v for k, v in ins.items() if k != "meta"}
+        else:
+            skipped += 1  # a different relation would need new reviewer-supplied evidence, which is not recorded
+            continue
+        ctx = "\n\n".join(source_block(s["label"], store().chunk(s["chunk_id"])) for s in card["sources"])
+        vids = [s["version_id"] for s in card["sources"]]
+        with store().conn() as c:
+            by = {x[0] for x in c.execute("SELECT created_by FROM versions WHERE id IN (SELECT value FROM json_each(?))",
+                                          (json.dumps(vids),))}
+        row = {"instruction": CARD_SYSTEM, "context": ctx, "output": json.dumps(out, ensure_ascii=False),
+               "review_id": r["id"], "discovery_id": r["discovery_id"], "reason": r["reason"]}
+        # synthetic only if every source came from the seeded sample corpus; otherwise a human must check for personal data
+        row.update({"synthetic_or_deidentified": True} if by == {"seed"} else {"requires_deidentification_review": True})
+        rows.append(row)
+    return {"rows": rows, "skipped": skipped,
+            "note": "Approved, verified reviewer corrections only. Upload to Adaption only with operator approval."}
+
+
+def _cited(ins: dict) -> set:
+    ids = set()
+    for k in ("current_problem", "past_problem", "why_relevant"):
+        ids |= set((ins.get(k) or {}).get("ids") or [])
+    for t in ins.get("tried") or []:
+        ids |= set(t.get("ids") or [])
+    return ids
 
 
 @app.get("/learning")
@@ -600,25 +623,36 @@ def learning():
     results = []
     for f in sorted((root / "results").glob("*.json")) if (root / "results").exists() else []:
         results.append(json.loads(f.read_text(encoding="utf-8")))
-    return {"active_policy": policy.active_id(DATA), "policies": policy.available(), "manifest": man,
+    rec = policy.active_record(DATA)
+    return {"active_policy": rec["id"] if rec else None, "experiment": bool(rec and rec.get("experiment")),
+            "active_record": rec, "effective_policy": policy.active_id(DATA),
+            "override_source": policy.override_source(DATA), "policies": policy.available(), "manifest": man,
             "results": results, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)}}
 
 
 class PolicyChoice(BaseModel):
     id: str | None = Field(None, pattern="^[a-z0-9_-]{1,40}$")
+    experiment: bool = False
 
 
 @app.post("/learning/policy")
-def set_policy(body: PolicyChoice):
+def set_policy(request: Request, body: PolicyChoice):
     from . import policy
-    if body.id and policy.load(body.id) is None:
-        raise HTTPException(404, "Unknown policy")
     f = DATA / "active_policy.json"
-    if body.id:
-        ops.atomic_write(f, json.dumps({"id": body.id}))
-    else:
-        f.unlink(missing_ok=True)  # rollback to no worked examples
-    return {"active_policy": body.id}
+    if not body.id:
+        f.unlink(missing_ok=True)  # rollback to no worked examples is always allowed
+        return {"active_policy": None, "experiment": False}
+    if policy.load(body.id) is None:
+        raise HTTPException(404, "Unknown policy")
+    d = policy.decision(body.id)
+    if d["status"] != "promoted" and not body.experiment:
+        raise HTTPException(409, f"Policy {body.id} is {d['status']}, not promoted"
+                            + (f": {d['reason']}" if d["reason"] else "")
+                            + ". Activate it only as an explicit experiment (experiment: true).")
+    exp = d["status"] != "promoted"
+    ops.atomic_write(f, json.dumps({"id": body.id, "experiment": exp, "activated_by": _user(request),
+                                    "at": datetime.now(timezone.utc).isoformat(timespec="seconds")}))
+    return {"active_policy": body.id, "experiment": exp}
 
 
 @app.post("/versions/{vid}/rescan")

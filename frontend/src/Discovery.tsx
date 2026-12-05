@@ -68,6 +68,15 @@ function Cites({ ids, sources, onOpen }: { ids: string[]; sources: DiscoverySour
   )
 }
 
+/** The verbatim excerpt a claim rests on, with its label; absent on cards saved before quotes existed. */
+function Quote({ q, label }: { q?: string | null; label: string }) {
+  return q ? (
+    <blockquote className={`mt-1 border-l-2 border-line-strong pl-2 text-xs ${muted}`}>
+      <span className="font-mono">{label}</span> “{q}”
+    </blockquote>
+  ) : null
+}
+
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <div>
@@ -149,12 +158,14 @@ function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Ope
           <Section title={`Now · ${c.new.project}`}>
             {ins.current_problem.text}
             <Cites ids={ins.current_problem.ids} sources={src} onOpen={onOpen} />
+            <Quote q={ins.current_problem.quote} label="Quote from new record:" />
           </Section>
         </div>
         <div className="rounded-lg border border-line bg-subtle p-3">
           <Section title={`Then · ${c.old.project}`}>
             {ins.past_problem.text}
             <Cites ids={ins.past_problem.ids} sources={src} onOpen={onOpen} />
+            <Quote q={ins.past_problem.quote} label="Quote from older record:" />
           </Section>
         </div>
       </div>
@@ -163,10 +174,11 @@ function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Ope
           <ul className="space-y-2">
             {ins.tried.map((t, i) => (
               <li key={i} className="flex flex-wrap items-baseline gap-2">
-                <OutcomeBadge outcome={t.outcome} />
+                {t.outcome === 'unclear' ? <Chip tone="neutral">Outcome not stated</Chip> : <OutcomeBadge outcome={t.outcome} />}
                 <span className="min-w-0 flex-1 basis-60">
                   {t.action}
                   <Cites ids={t.ids} sources={src} onOpen={onOpen} />
+                  <Quote q={t.quote} label="Quote:" />
                 </span>
               </li>
             ))}
@@ -176,6 +188,8 @@ function Explained({ ins, c, onOpen }: { ins: Insight; c: Discovery; onOpen: Ope
       <Section title="Why it is relevant">
         {ins.why_relevant.text}
         <Cites ids={ins.why_relevant.ids} sources={src} onOpen={onOpen} />
+        <Quote q={ins.why_relevant.c_quote} label="New record:" />
+        <Quote q={ins.why_relevant.h_quote} label="Older record:" />
       </Section>
       {(ins.differences || ins.suggestion) && (
         <div className="space-y-3 rounded-lg border border-dashed border-line-strong bg-info-bg/50 p-3 text-sm">

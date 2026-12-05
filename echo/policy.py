@@ -57,20 +57,39 @@ def load(policy_id: str) -> dict | None:
     return json.loads(p.read_text(encoding="utf-8")) if p.is_file() else None
 
 
+def decision(policy_id: str) -> dict:
+    """Promotion status from decisions.json; a policy without an entry is experimental."""
+    f = DIR / "decisions.json"
+    d = (json.loads(f.read_text(encoding="utf-8")) if f.is_file() else {}).get(policy_id) or {}
+    return {"status": d.get("status", "experimental"), "evidence": d.get("evidence"), "reason": d.get("reason")}
+
+
 def available() -> list[dict]:
     out = []
     for p in sorted(DIR.glob("*.json")):
+        if p.name == "decisions.json":
+            continue
         d = json.loads(p.read_text(encoding="utf-8"))
-        out.append({"id": d["id"], "created_at": d["created_at"], "source": d["source"], "examples": len(d["examples"]),
+        out.append({"id": d["id"], **decision(d["id"]), "created_at": d["created_at"], "source": d["source"], "examples": len(d["examples"]),
                     "examples_sha256": d["examples_sha256"]})
     return out
 
 
+def active_record(data_dir: Path | None = None) -> dict | None:
+    f = (data_dir / "active_policy.json") if data_dir else None
+    return json.loads(f.read_text(encoding="utf-8")) if f and f.is_file() else None
+
+
 def active_id(data_dir: Path | None = None) -> str | None:
+    """The EFFECTIVE policy id: ECHO_POLICY overrides the admin-chosen file."""
     if os.environ.get("ECHO_POLICY"):
         return os.environ["ECHO_POLICY"]
-    f = (data_dir / "active_policy.json") if data_dir else None
-    return json.loads(f.read_text(encoding="utf-8"))["id"] if f and f.is_file() else None
+    rec = active_record(data_dir)
+    return rec["id"] if rec else None
+
+
+def override_source(data_dir: Path | None = None) -> str:
+    return "env" if os.environ.get("ECHO_POLICY") else "file" if active_record(data_dir) else "none"
 
 
 def examples_block(policy: dict | None) -> str:

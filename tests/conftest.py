@@ -51,12 +51,18 @@ class FakeLLM:
         return {"status": "answered", "claims": [{"text": "Per the source.", "evidence_ids": ["S1"], "support_excerpt": ""}]}
 
 
+C_QUOTE = "Restarting the pool clears the stale connections and requests recover"
+H_QUOTE = "Restarting the pool cleared the stale connections and requests recovered"
+
+
 def card(cites_c="C1", cites_h="H1", relation="same_kind_of_problem"):
+    """A well-supported card for the connection-pool texts used by the discovery tests (quotes are verbatim)."""
     return {"relation": relation, "headline": "Horizon hit the same problem in February",
-            "current_problem": {"text": "New problem.", "ids": [cites_c]},
-            "past_problem": {"text": "Old problem.", "ids": [cites_h]},
-            "tried": [{"action": "Restarted the pool", "outcome": "worked", "ids": [cites_h]}],
-            "why_relevant": {"text": "Same symptoms.", "ids": [cites_c, cites_h]},
+            "current_problem": {"text": "Restarting the pool clears stale connections.", "ids": [cites_c], "quote": C_QUOTE},
+            "past_problem": {"text": "Restarting the pool cleared stale connections.", "ids": [cites_h], "quote": H_QUOTE},
+            "tried": [{"action": "Restarted the pool", "outcome": "worked", "ids": [cites_h], "quote": H_QUOTE}],
+            "why_relevant": {"text": "Restarting the pool recovers requests in both.", "ids": [cites_c, cites_h],
+                             "c_quote": C_QUOTE, "h_quote": H_QUOTE},
             "differences": "Unknown cause.", "suggestion": "Check the pool settings."}
 
 

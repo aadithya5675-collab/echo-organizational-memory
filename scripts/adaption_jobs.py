@@ -11,6 +11,9 @@
 The key comes from ADAPTION_API_KEY only; it is never printed or written. adapt/manifest.json records ids, hashes,
 quotes, statuses and scores (no secrets, no row text) so every step can be resumed and audited.
 Requirements: requirements-adaption.txt (tooling only, not the cloud image).
+
+Separate experiments: --exp <name> reads adapt/<name>/seed.jsonl (+ optional instruction blueprint in
+adapt/<name>/blueprint.txt) and keeps its own manifest and output in that folder, so v1 is never overwritten.
 """
 import argparse
 import hashlib
@@ -44,6 +47,19 @@ def now() -> str:
 
 def sha(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def use_experiment(name: str | None):
+    """Point SEED/OUT/MANIFEST (and BLUEPRINT/CUSTOM_RUBRIC if the folder defines them) at adapt/<name>/."""
+    global SEED, OUT, MANIFEST, BLUEPRINT, CUSTOM_RUBRIC
+    if not name:
+        return
+    base = ROOT / "adapt" / name
+    SEED, OUT, MANIFEST = base / "seed.jsonl", base / "out", base / "manifest.json"
+    if (base / "blueprint.txt").exists():
+        BLUEPRINT = (base / "blueprint.txt").read_text(encoding="utf-8").strip()
+    if (base / "rubric.txt").exists():
+        CUSTOM_RUBRIC = (base / "rubric.txt").read_text(encoding="utf-8").strip()
 
 
 def load() -> dict:
@@ -85,7 +101,9 @@ def cmd_upload(a):
         assert set(r) == {"instruction", "context", "output"}, f"row {i} has unexpected columns"
         json.loads(r["output"])
     c = client()
-    d = c.datasets.upload_file(SEED, name="echo-discovery-relevance-seed")
+    d = c.datasets.upload_file(SEED, name=f"echo-{MANIFEST.parent.name}-seed")
+    m.update(dataset_id=d.dataset_id, seed_rows=len(rows), seed_sha256=sha(SEED))
+    save(m, "upload_accepted", dataset_id=d.dataset_id)  # recorded at once: a crash below never causes a 2nd upload
     for _ in range(120):
         st = c.datasets.get_status(d.dataset_id)
         if getattr(st, "status", None) == "failed":
@@ -116,7 +134,7 @@ def cmd_run(a):
     if credits is None or credits > a.approve_credits:
         sys.exit(f"Quote {credits} exceeds the approved {a.approve_credits} credits; not running.")
     cfg = adapt_config(m["seed_rows"], a.expand)
-    cfg["job_specification"]["idempotency_key"] = f"echo-seed-{m['seed_sha256'][:16]}-x{a.expand}"
+    cfg["job_specification"]["idempotency_key"] = f"echo-{MANIFEST.parent.name}-{m['seed_sha256'][:16]}-x{a.expand}"
     run = client().datasets.adapt(m["dataset_id"], **cfg)
     m.update(run_id=run.run_id, run_expand_similar_rows=a.expand, run_quote_credits=credits)
     save(m, "run_started", run_id=run.run_id, quote_credits=credits, approved_credits=a.approve_credits)
@@ -142,6 +160,9 @@ def cmd_status(a):
 def cmd_download(a):
     m = load()
     OUT.mkdir(parents=True, exist_ok=True)
+    st = client().datasets.get_status(m["dataset_id"])
+    if getattr(st, "status", None) not in ("succeeded", "completed", "complete", "done"):
+        sys.exit(f"Run not finished (status {getattr(st, 'status', None)}); not exporting partial output.")
     path = OUT / "adapted.jsonl"
     client().datasets.download(m["dataset_id"], file_format="jsonl").write_to_file(path)
     n = sum(1 for _ in path.open(encoding="utf-8"))
@@ -171,6 +192,7 @@ def cmd_evaluate(a):
 
 def main():
     ap = argparse.ArgumentParser()
+    ap.add_argument("--exp", default=None, help="experiment folder under adapt/ (default: the v1 layout)")
     sub = ap.add_subparsers(dest="cmd", required=True)
     sub.add_parser("models")
     sub.add_parser("upload")
@@ -185,6 +207,7 @@ def main():
     v = sub.add_parser("evaluate")
     v.add_argument("--custom", action="store_true")
     a = ap.parse_args()
+    use_experiment(a.exp)
     globals()[f"cmd_{a.cmd}"](a)
 
 

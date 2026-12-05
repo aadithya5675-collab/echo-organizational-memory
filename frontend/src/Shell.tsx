@@ -118,6 +118,7 @@ function WorkspaceStatus({ status, error, admin, onChanged }: { status?: Status;
     ['Library', `${status.documents} documents · ${status.projects} projects`],
     ['Retrieval', status.retrieval_mode],
     ['Generation', status.generation.model ? `${status.generation.provider} · ${status.generation.model}` : 'Search only'],
+    ['Last model call', status.generation.health?.last_call_ok == null ? 'none yet' : status.generation.health.last_call_ok ? 'ok' : `failed (${status.generation.health.last_error_kind ?? 'error'})`],
     ['Embeddings', status.embedding.model ? `${status.embedded} of ${status.chunks} passages indexed` : 'Off'],
     ['Discovery queue', `${status.pending.discovery} pending`],
     ['Knowledge graph', status.graph?.enabled ? `${status.graph.nodes} nodes · ${status.graph.edges} edges` : 'Off'],
@@ -212,7 +213,7 @@ export default function Shell({ session, onLogout }: { session: Session; onLogou
             <Button variant="secondary" size="sm" className="ml-auto shrink-0" aria-haspopup="dialog"
               aria-label="Workspace status" onClick={() => setShowStatus(true)}>
               <Activity size={16} aria-hidden="true" />
-              <span>{statusError ? 'Status unavailable' : status?.generation.model ? 'AI enabled' : status ? 'Search only' : 'Status'}</span>
+              <span>{statusError ? 'Status unavailable' : status?.generation.model ? (status.generation.health?.last_call_ok === false ? 'AI configured, last call failed' : 'AI enabled') : status ? 'Search only' : 'Status'}</span>
             </Button>
           </div>
         </header>

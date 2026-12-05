@@ -114,9 +114,28 @@ def test_review_queue_policy_switch_and_export_only_approved(client, api_env, ad
     assert len(rows) == 1 and json.loads(rows[0]["output"])["relation"] == "not_related" and SECOND in rows[0]["context"]
     assert client.post("/api/learning/policy", json={"id": "baseline_v0"}, headers=viewer).status_code == 403
     assert client.post("/api/learning/policy", json={"id": "../x"}, headers=admin).status_code == 422
-    assert client.post("/api/learning/policy", json={"id": "baseline_v0"}, headers=admin).json()["active_policy"] == "baseline_v0"
+    assert client.post("/api/learning/policy", json={"id": "baseline_v0", "experiment": True}, headers=admin).json()["active_policy"] == "baseline_v0"
     assert client.get("/api/learning", headers=viewer).json()["active_policy"] == "baseline_v0"
     assert client.post("/api/learning/policy", json={"id": None}, headers=admin).json()["active_policy"] is None
     st.delete(extra["doc_id"])  # a deleted source removes the card, its review and its export row
     assert client.get("/api/reviews", headers=admin).json() == []
     assert client.get("/api/reviews/export", headers=admin).json()["rows"] == []
+
+
+def test_review_export_never_relabels_and_dedupes(client, api_env, admin, viewer):
+    st = api_env.store()
+    new, old, extra = setup(st)
+    (d,) = st.discoveries()
+    assert client.get("/api/reviews/export", headers=viewer).status_code == 403
+    # a "different relation" correction with no stored evidence is skipped, not exported with the old explanation
+    rid = client.post(f"/api/discoveries/{d['id']}/review", json={"verdict": "incorrect", "corrected_relation": "same_risk"},
+                      headers=admin).json()["id"]
+    client.post(f"/api/reviews/{rid}/approve", headers=admin)
+    j = client.get("/api/reviews/export", headers=admin).json()
+    assert j["rows"] == [] and j["skipped"] == 1
+    # a qualifying not_related review exports; one row, flagged for de-identification review
+    rid = client.post(f"/api/discoveries/{d['id']}/review", json={"verdict": "incorrect", "corrected_relation": "not_related"},
+                      headers=admin).json()["id"]
+    client.post(f"/api/reviews/{rid}/approve", headers=admin)
+    rows = client.get("/api/reviews/export", headers=admin).json()["rows"]
+    assert len(rows) == 1 and rows[0]["requires_deidentification_review"] is True and "synthetic_or_deidentified" not in rows[0]

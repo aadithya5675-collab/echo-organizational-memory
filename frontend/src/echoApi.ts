@@ -85,7 +85,7 @@ export interface Status {
   discoveries: number
   project_names: string[]
   version: string
-  generation: { provider: string; model: string | null; reason?: string; usage?: Usage }
+  generation: { provider: string; model: string | null; reason?: string; usage?: Usage; health?: { last_call_ok: boolean | null; last_error_kind: string | null; last_error_at: string | null } }
   embedding: { model: string | null; last_call_ok: boolean | null; error: string | null }
   retrieval_mode: string
   pending: { embeddings: number; discovery: number }
@@ -132,6 +132,9 @@ export interface Memory {
 
 export interface Policy {
   id: string
+  status: 'rejected' | 'experimental' | 'promoted'
+  reason: string | null
+  evidence: string | null
   created_at: string
   source: { file: string; rows: number; sha256: string; dataset_id: string; run_id: string }
   examples: number
@@ -147,6 +150,8 @@ export interface Manifest {
   run_id?: string
   run_quote_credits?: number
   adapted_rows?: number
+  accepted_rows?: number
+  rejected_rows?: number
   adapted_sha256?: string
   platform_quality?: { status: string; score_before?: number; score_after?: number; improvement_percent?: number }
   custom_eval?: Record<string, unknown>
@@ -160,6 +165,10 @@ export interface LearningResult {
 }
 export interface Learning {
   active_policy: string | null
+  experiment: boolean
+  active_record: { id: string; experiment?: boolean; activated_by?: string; at?: string } | null
+  effective_policy: string | null
+  override_source: 'env' | 'file' | 'none'
   policies: Policy[]
   manifest: Manifest
   results: LearningResult[]
@@ -266,13 +275,16 @@ export interface ChunkDetail extends Chunk {
 export interface Cited {
   text: string
   ids: string[]
+  quote?: string | null // verbatim supporting excerpt (absent on cards saved before quotes existed)
+  c_quote?: string | null
+  h_quote?: string | null
 }
 export interface Insight {
   relation: string
   headline: string | null
   current_problem: Cited
   past_problem: Cited
-  tried: { action: string; outcome: 'worked' | 'failed' | 'partial' | 'unclear'; ids: string[] }[]
+  tried: { action: string; outcome: 'worked' | 'failed' | 'partial' | 'unclear'; ids: string[]; quote?: string | null }[]
   why_relevant: Cited
   differences: string | null
   suggestion: string | null
@@ -443,7 +455,8 @@ export const api = {
     req<{ enabled: boolean; reason?: string | null; facts: Fact[] }>(`/facts${qs({ q, project })}`),
   factChanges: () => req<{ enabled: boolean; reason?: string | null; changes: FactChange[] }>('/facts/changes'),
   learning: () => req<Learning>('/learning'),
-  setPolicy: (id: string | null) => req<{ active_policy: string | null }>('/learning/policy', { method: 'POST', json: { id } }),
+  setPolicy: (id: string | null, experiment = false) =>
+    req<{ active_policy: string | null; experiment: boolean }>('/learning/policy', { method: 'POST', json: { id, experiment } }),
   review: (did: string, verdict: 'correct' | 'incorrect', corrected_relation: string | undefined, reason: string) =>
     req<{ id: string }>(`/discoveries/${did}/review`, { method: 'POST', json: { verdict, corrected_relation: corrected_relation || undefined, reason } }),
   reviews: () => req<Review[]>('/reviews'),

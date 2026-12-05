@@ -1,0 +1,6 @@
+{
+  "adapted_v1": {"status": "rejected", "evidence": "adapt/results/04-heldout-rerun.json",
+                 "reason": "more false cards than no examples on the frozen held-out re-run (semantic 10/10 vs 4; lexical 9/5 vs 2)"},
+  "baseline_v0": {"status": "rejected", "evidence": "adapt/results/04-heldout-rerun.json",
+                  "reason": "more false cards than no examples on the frozen held-out re-run (semantic 10/10 vs 4; lexical 9/5 vs 2)"}
+}

@@ -1,0 +1,44 @@
+{
+  "task": "discovery relevance judgment",
+  "events": [
+    {
+      "at": "2026-12-05T17:28:42+00:00",
+      "event": "upload_accepted",
+      "dataset_id": "5bf0f116-199a-4b5a-bf50-62a8e6b375fb"
+    },
+    {
+      "at": "2026-12-05T17:28:49+00:00",
+      "event": "uploaded",
+      "dataset_id": "5bf0f116-199a-4b5a-bf50-62a8e6b375fb",
+      "rows": 15,
+      "ingested_rows": 15
+    },
+    {
+      "at": "2026-12-05T17:28:54+00:00",
+      "event": "estimated",
+      "expand_similar_rows": 0,
+      "estimated_credits": 1.0
+    },
+    {
+      "at": "2026-12-05T17:29:12+00:00",
+      "event": "run_started",
+      "run_id": "dataset-e8cc11df-cc70-4f39-b65d-3c96d4bf9779-1796491754673",
+      "quote_credits": 1.0,
+      "approved_credits": 1.0
+    }
+  ],
+  "dataset_id": "5bf0f116-199a-4b5a-bf50-62a8e6b375fb",
+  "seed_rows": 15,
+  "seed_sha256": "0ad3b65f325b6401d1cc555011d0256116ae4ec6e6fb86e096c9deda73e6bcdd",
+  "ingested_rows": 15,
+  "quotes": [
+    {
+      "at": "2026-12-05T17:28:54+00:00",
+      "expand_similar_rows": 0,
+      "estimated_credits": 1.0
+    }
+  ],
+  "run_id": "dataset-e8cc11df-cc70-4f39-b65d-3c96d4bf9779-1796491754673",
+  "run_expand_similar_rows": 0,
+  "run_quote_credits": 1.0
+}

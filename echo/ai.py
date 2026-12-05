@@ -8,6 +8,7 @@
 - A valid citation ID does not prove the claim is entailed by the source: that is measured in scripts/echo_eval.py.
 - No tools, no URLs fetched, no writes. Local Ollama by default (ECHO_LLM_PROVIDER=ollama|off).
 """
+import hashlib
 import json
 import os
 import re
@@ -27,6 +28,8 @@ ADAPTION_URL = os.environ.get("ECHO_ADAPTION_URL", "https://api.prod.adaptionlab
 ADAPTION_REASONING = os.environ.get("ECHO_ADAPTION_REASONING")  # e.g. "none"; levels vary by model, unset = model default
 TIMEOUT = float(os.environ.get("ECHO_LLM_TIMEOUT", "90"))
 _SLOTS = threading.Semaphore(int(os.environ.get("ECHO_LLM_CONCURRENCY", "2")))
+DEADLINE_S = float(os.environ.get("ECHO_AI_DEADLINE_S", "90"))  # total wall time for one chat(): retries + fallback
+COOLDOWN_S = float(os.environ.get("ECHO_AI_COOLDOWN_S", "60"))  # identical request after a non-transient failure
 MAX_SOURCE_CHARS = 1400
 USAGE = {"calls": 0, "failed": 0, "prompt_tokens": 0, "completion_tokens": 0}  # this process, all providers
 _USAGE_LOCK = threading.Lock()
@@ -50,9 +53,44 @@ def info() -> dict:
 def _count(ok: bool, prompt: int | None, completion: int | None):
     with _USAGE_LOCK:
         USAGE["calls"] += 1
-        USAGE["failed"] += 0 if ok else 1
+        USAGE["failed"] += 0 if ok else 1  # failed (incl. truncated/rejected) calls; their tokens are still billed and counted
         USAGE["prompt_tokens"] += prompt or 0
         USAGE["completion_tokens"] += completion or 0
+
+
+_now = time.monotonic
+_HEALTH: dict = {"last_call_ok": None, "last_ok_at": None, "last_error_at": None, "last_error_kind": None}
+_COOLDOWN: dict[str, tuple[float, str]] = {}  # request hash -> (expires, error text); never stores prompt text
+
+
+def health() -> dict:
+    """Outcome of the last REAL call (no secrets, no network). `configured` is only the cheap config check."""
+    with _USAGE_LOCK:
+        return {"configured": enabled(), "provider": PROVIDER if enabled() else "off", **_HEALTH}
+
+
+def _record(kind: str | None):
+    with _USAGE_LOCK:
+        at = time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
+        _HEALTH["last_call_ok"] = kind is None
+        _HEALTH["last_ok_at" if kind is None else "last_error_at"] = at
+        _HEALTH["last_error_kind"] = kind
+
+
+def _fits(v, sch: dict) -> bool:
+    """Light JSON-schema check: type, enum, required, properties, items. Not a full validator."""
+    t = sch.get("type")
+    ok = {"object": isinstance(v, dict), "array": isinstance(v, list), "string": isinstance(v, str),
+          "boolean": isinstance(v, bool), "integer": isinstance(v, int) and not isinstance(v, bool),
+          "number": isinstance(v, (int, float)) and not isinstance(v, bool)}.get(t, True)
+    if not ok or ("enum" in sch and v not in sch["enum"]):
+        return False
+    if t == "object":
+        props = sch.get("properties", {})
+        return (all(k in v for k in sch.get("required", [])) and all(_fits(v[k], p) for k, p in props.items() if k in v))
+    if t == "array" and "items" in sch:
+        return all(_fits(x, sch["items"]) for x in v)
+    return True
 
 
 def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
@@ -68,18 +106,22 @@ def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict
     return json_obj(j["message"]["content"]), {"prompt_tokens": j.get("prompt_eval_count"), "eval_tokens": j.get("eval_count")}
 
 
-def _adaption_post(body: dict) -> dict:
+MIN_ATTEMPT_S = 2.0  # don't start an attempt with less budget than this
+
+
+def _adaption_post(body: dict, deadline: float) -> dict:
     headers = {"Authorization": f"Bearer {os.environ['ADAPTION_API_KEY']}"}
-    deadline = time.perf_counter() + TIMEOUT
     for attempt in (1, 2):  # one retry, only for transient failures
+        remaining = deadline - _now()
+        if remaining < MIN_ATTEMPT_S:
+            raise AIError("timed out")
         try:
-            r = httpx.post(f"{ADAPTION_URL}/chat/completions", json=body, headers=headers,
-                           timeout=max(5.0, deadline - time.perf_counter()))
+            r = httpx.post(f"{ADAPTION_URL}/chat/completions", json=body, headers=headers, timeout=remaining)
         except httpx.TransportError:
-            if attempt == 2 or time.perf_counter() > deadline - 5:
+            if attempt == 2:
                 raise
             continue
-        if r.status_code in (429, 500, 502, 503, 504) and attempt == 1 and time.perf_counter() < deadline - 5:
+        if r.status_code in (429, 500, 502, 503, 504) and attempt == 1:
             time.sleep(1.5)
             continue
         r.raise_for_status()  # 401/403/402/400/422: fail at once, never retried
@@ -87,63 +129,94 @@ def _adaption_post(body: dict) -> dict:
     return r.json()
 
 
-def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
+def _adaption(system: str, user: str, schema: dict, max_tokens: int, acc: dict | None = None) -> tuple[dict, dict]:
     """Adaption hosted inference, OpenAI-compatible chat completions with a JSON schema. No tools, no memory.
     Schema-constrained decoding can loop on whitespace until the token cap (observed with qwen3.8-27b on nested
     objects); a truncated reply is retried ONCE in json_object mode with the schema stated in the instructions, and
-    the result still goes through ECHO's own validators."""
-    body = {"model": MODEL, "temperature": 0, "max_completion_tokens": max_tokens,
+    the result still goes through ECHO's own validators. `acc` collects token usage even if a later step raises."""
+    acc = acc if acc is not None else {}
+    deadline = _now() + DEADLINE_S
+    body = {"model": MODEL, "temperature": 0, "max_completion_tokens": max_tokens, "store": False,  # store: documented optional bool
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_schema", "json_schema": {"name": "echo_result", "schema": schema}}}
     if ADAPTION_REASONING:
         body["reasoning_effort"] = ADAPTION_REASONING
-    j = _adaption_post(body)
-    usage = [j.get("usage") or {}]
-    ch = j["choices"][0]
+
+    def post() -> dict:
+        j = _adaption_post(body, deadline)
+        u = j.get("usage") or {}
+        acc["prompt_tokens"] = acc.get("prompt_tokens", 0) + (u.get("prompt_tokens") or 0)
+        acc["eval_tokens"] = acc.get("eval_tokens", 0) + (u.get("completion_tokens") or 0)
+        return j["choices"][0]
+    ch = post()
     fallback = False
     if ch.get("finish_reason") == "length":
         body["response_format"] = {"type": "json_object"}
         body["messages"][0] = {"role": "system", "content": system + "\n\nReturn ONE compact JSON object (no extra "
                                "whitespace) matching this JSON schema:\n" + json.dumps(schema, separators=(",", ":"))}
-        j = _adaption_post(body)
-        usage.append(j.get("usage") or {})
-        ch = j["choices"][0]
+        ch = post()
         fallback = True
     msg = ch.get("message") or {}
-    meta = {"prompt_tokens": sum(u.get("prompt_tokens") or 0 for u in usage),
-            "eval_tokens": sum(u.get("completion_tokens") or 0 for u in usage),
-            "finish_reason": ch.get("finish_reason"), "json_object_fallback": fallback}
+    finish = ch.get("finish_reason")
+    meta = {**acc, "finish_reason": finish, "json_object_fallback": fallback}
     if msg.get("refusal"):
         raise ValueError("refused")
-    if ch.get("finish_reason") == "length":
+    if finish == "length":
         raise ValueError("truncated")
+    if finish != "stop":
+        raise ValueError("bad_finish")
     if not (msg.get("content") or "").strip():
         raise ValueError("empty")
-    return json_obj(msg["content"]), meta
+    obj = json_obj(msg["content"])
+    if not _fits(obj, schema):
+        raise ValueError("schema")
+    return obj, meta
+
+
+_REASONS = ("refused", "truncated", "empty", "bad_finish", "schema")
 
 
 def chat(system: str, user: str, schema: dict, max_tokens: int = 1400) -> tuple[dict, dict]:
     """One structured call through the configured provider. Returns (object, meta{provider, model, ms, tokens}).
-    Raises AIError with a short category (never the key, the URL or document text). Every caller (answers,
-    discovery cards, version comparison, memory compiler) goes through here, so provider switches are global."""
+    Raises AIError with a short category (never the key, the URL, response bodies or document text). Every caller
+    (answers, discovery cards, version comparison, memory compiler) goes through here, so provider switches are global."""
     if not enabled():
         raise AIError(info().get("reason", "AI is off on this deployment"))
+    key = hashlib.sha256(json.dumps([system, user, schema, max_tokens], sort_keys=True).encode()).hexdigest()
+    hit = _COOLDOWN.get(key)
+    if hit and hit[0] > _now():
+        raise AIError(hit[1])  # same request just failed non-transiently: don't pay for it again in a tight loop
     if not _SLOTS.acquire(timeout=TIMEOUT):
         raise AIError("AI is busy; try again")
     t = time.perf_counter()
-    meta: dict = {}
+    acc: dict = {}
     try:
-        obj, meta = (_adaption if PROVIDER == "adaption" else _ollama)(system, user, schema, max_tokens)
+        obj, meta = _adaption(system, user, schema, max_tokens, acc) if PROVIDER == "adaption" else _ollama(system, user, schema, max_tokens)
+    except AIError as e:
+        _count(False, acc.get("prompt_tokens"), acc.get("eval_tokens"))
+        _record(str(e))
+        raise
     except httpx.HTTPStatusError as e:
-        _count(False, None, None)
-        raise AIError(f"model HTTP {e.response.status_code}") from None
+        code = e.response.status_code
+        msg = f"model HTTP {code}"
+        _count(False, acc.get("prompt_tokens"), acc.get("eval_tokens"))
+        _record(f"HTTP {code}")
+        if code in (400, 401, 402, 403, 404, 422):
+            if len(_COOLDOWN) > 256:
+                _COOLDOWN.clear()
+            _COOLDOWN[key] = (_now() + COOLDOWN_S, msg)
+        raise AIError(msg) from None
     except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
-        _count(False, meta.get("prompt_tokens"), meta.get("eval_tokens"))
-        reason = str(e) if str(e) in ("refused", "truncated", "empty") else type(e).__name__
+        reason = str(e) if str(e) in _REASONS else type(e).__name__
+        _count(False, acc.get("prompt_tokens"), acc.get("eval_tokens"))
+        _record(reason)
+        if reason == "refused":
+            _COOLDOWN[key] = (_now() + COOLDOWN_S, f"model unavailable ({reason})")
         raise AIError(f"model unavailable ({reason})") from None
     finally:
         _SLOTS.release()
     _count(True, meta.get("prompt_tokens"), meta.get("eval_tokens"))
+    _record(None)
     return obj, {"provider": PROVIDER, "model": MODEL, "ms": round((time.perf_counter() - t) * 1000), **meta}
 
 

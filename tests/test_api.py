@@ -400,3 +400,21 @@ def test_page_revalidates_and_hashed_assets_are_immutable(client):
     if r.status_code == 200:  # only when the UI is built
         assert r.headers["cache-control"] == "no-cache"
     assert client.get("/health").headers["cache-control"] == "no-store"
+
+
+def test_policy_promotion_gating_and_effective_override(client, admin, viewer, monkeypatch):
+    r = client.post("/api/learning/policy", json={"id": "adapted_v1"}, headers=admin)
+    assert r.status_code == 409 and "rejected" in r.json()["detail"] and "experiment" in r.json()["detail"]
+    assert client.post("/api/learning/policy", json={"id": "adapted_v1", "experiment": True}, headers=viewer).status_code == 403
+    r = client.post("/api/learning/policy", json={"id": "adapted_v1", "experiment": True}, headers=admin)
+    assert r.json() == {"active_policy": "adapted_v1", "experiment": True}
+    j = client.get("/api/learning", headers=viewer).json()
+    assert j["experiment"] is True and j["override_source"] == "file" and j["effective_policy"] == "adapted_v1"
+    assert j["active_record"]["activated_by"] and j["active_record"]["at"]
+    assert {p["id"]: p["status"] for p in j["policies"]}["baseline_v0"] == "rejected"
+    monkeypatch.setenv("ECHO_POLICY", "baseline_v0")
+    j = client.get("/api/learning", headers=admin).json()
+    assert j["override_source"] == "env" and j["effective_policy"] == "baseline_v0" and j["active_policy"] == "adapted_v1"
+    monkeypatch.delenv("ECHO_POLICY")
+    assert client.post("/api/learning/policy", json={"id": None}, headers=admin).json()["active_policy"] is None
+    assert client.get("/api/learning", headers=admin).json()["override_source"] == "none"

@@ -16,12 +16,13 @@ could help, without anyone asking.
 import json
 import math
 import os
+import re
 from collections import Counter
 
 import numpy as np
 
-from . import ai as echo_ai, lexical_discovery
-from .retrieval import EMBED, terms
+from . import ai as echo_ai, lexical_discovery, verifier
+from .retrieval import EMBED, STOP, terms
 from .store import Store
 
 COS_T = float(os.environ.get("ECHO_DISCOVERY_COSINE", "0.47"))
@@ -37,22 +38,31 @@ GRAPH_TOP = 3
 MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "0") == "1"  # off by default: held-out added false cards (adapt/results/03)
 MEM_TOP = int(os.environ.get("ECHO_DISCOVERY_MEMORY_TOP", "2"))
 COS_MEM = float(os.environ.get("ECHO_DISCOVERY_COSINE_MEMORY", "0.40"))
+SUPPORT_MIN = 0.5  # share of a claim's content words that its quote must contain
 CARD_TOKENS = 1600  # a full card from a 27B model can exceed 700 tokens; truncation must never skip the judge
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
+
+_STR, _IDS = {"type": "string"}, {"type": "array", "items": {"type": "string"}}
+
+
+def _claim(*quotes: str) -> dict:
+    props = {"text": _STR, "ids": _IDS, **{q: _STR for q in quotes}}
+    return {"type": "object", "properties": props, "required": list(props)}
+
 
 CARD_SCHEMA = {
     "type": "object",
     "properties": {
         "relation": {"type": "string", "enum": ["not_related", "same_kind_of_problem", "same_decision_or_proposal", "same_risk"]},
-        "headline": {"type": "string"},
-        "current_problem": {"type": "object", "properties": {"text": {"type": "string"}, "ids": {"type": "array", "items": {"type": "string"}}}, "required": ["text", "ids"]},
-        "past_problem": {"type": "object", "properties": {"text": {"type": "string"}, "ids": {"type": "array", "items": {"type": "string"}}}, "required": ["text", "ids"]},
+        "headline": _STR,
+        "current_problem": _claim("quote"),
+        "past_problem": _claim("quote"),
         "tried": {"type": "array", "maxItems": 4, "items": {"type": "object", "properties": {
-            "action": {"type": "string"}, "outcome": {"type": "string", "enum": ["worked", "failed", "partial", "unclear"]},
-            "ids": {"type": "array", "items": {"type": "string"}}}, "required": ["action", "outcome", "ids"]}},
-        "why_relevant": {"type": "object", "properties": {"text": {"type": "string"}, "ids": {"type": "array", "items": {"type": "string"}}}, "required": ["text", "ids"]},
-        "differences": {"type": "string"},
-        "suggestion": {"type": "string"},
+            "action": _STR, "outcome": {"type": "string", "enum": ["worked", "failed", "partial", "unclear"]},
+            "ids": _IDS, "quote": _STR}, "required": ["action", "outcome", "ids", "quote"]}},
+        "why_relevant": _claim("c_quote", "h_quote"),
+        "differences": _STR,
+        "suggestion": _STR,
     },
     "required": ["relation", "headline", "current_problem", "past_problem", "tried", "why_relevant", "differences", "suggestion"],
 }
@@ -65,13 +75,16 @@ records describe, so that the older records could plausibly help diagnose or dec
 choose the matching relation and explain the differences. Choose "not_related" when the records are about different
 kinds of things and only share words, the company, bylines, dates or a broad topic. If not_related, put "-" in every
 text field.
-Otherwise fill every field from the excerpts only:
+Otherwise fill every field from the excerpts only. Every claim needs a QUOTE: copy a phrase from a cited excerpt word
+for word (at most 25 words, no paraphrase, no ellipsis). A claim its quote does not support is discarded.
 - headline: at most 15 words saying what the older project's record offers, naming that project and month.
-- current_problem: what the new record describes (cite C labels).
-- past_problem: what the older record faced (cite H labels).
-- tried: actions the older records report, with the outcome they state (worked/failed/partial). Use "unclear" when
-  the excerpt does not state an outcome. Each cites H labels. Include failed attempts if recorded.
-- why_relevant: the specific similarity, citing at least one C and one H label.
+- current_problem: what the new record describes (cite C labels; quote = a C excerpt phrase).
+- past_problem: what the older record faced (cite H labels; quote = an H excerpt phrase).
+- tried: actions the older records report. Each cites H labels; quote = the H phrase that states the action and, when
+  you give worked/failed/partial, the result too. Use outcome "unclear" when no excerpt states the result.
+  Include failed attempts if recorded.
+- why_relevant: the specific similarity, citing at least one C and one H label; c_quote from a C excerpt, h_quote from
+  an H excerpt.
 - differences: what differs or is unknown; similar symptoms do not prove the same cause.
 - suggestion: one concrete thing to check or ask, phrased as a suggestion to investigate, not an order."""
 
@@ -153,7 +166,7 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
             js = sorted(js, key=lambda j: -best_val[j])[:2]
             score = float(np.mean([best_val[j] for j in js]))
             via_graph = GRAPH_RESCUE and graph_rank.get(ov, 99) <= GRAPH_TOP
-            via_memory = ov in mem_rank and score >= COS_MEM
+            via_memory = ov in mem_rank and score >= COS_MEM and echo_ai.enabled()
             if score < COS_T and not (via_graph and score >= COS_GRAPH) and not via_memory:
                 continue
             j0 = js[0]
@@ -198,7 +211,37 @@ def _label_pack(store: Store, new_ids: list[str], old_ids: list[str]) -> dict[st
     return pack
 
 
+_TOK = re.compile(r"[a-z0-9]+")
+_OUTCOME_CUES = {
+    "worked": re.compile(r"\b(work(ed|s)?|fix(ed|es)?|resolv\w*|solv\w*|recover\w*|restor\w*|clear(ed|s)?|stop(ped|s)?|"
+                         r"cur(ed|es)|eliminat\w*|remov\w*|succe\w+|back to normal|no longer)\b"),
+    "failed": re.compile(r"\b(fail\w*|did not|didn t|didn't|does not|no effect|no change|not help\w*|unsuccessful|"
+                         r"still|persist\w*|worse|ineffective|made no difference)\b"),
+    "partial": re.compile(r"\b(partial\w*|partly|some|reduc\w*|improv\w*|mitigat\w*|less|but|only|temporar\w*)\b"),
+}
+
+
+def _stem(w: str) -> str:
+    for suf in ("ing", "ed", "es", "s"):
+        if w.endswith(suf) and len(w) - len(suf) >= 3:
+            w = w[:-len(suf)]
+            break
+    return w[:-1] if len(w) > 4 and w.endswith("e") else w
+
+
+def _words(s: str) -> set[str]:
+    return {_stem(w) for w in _TOK.findall(echo_ai.norm(s)) if len(w) > 1 and w not in STOP}
+
+
+def _supported(claim: str, quote: str) -> bool:
+    """Most content words of the claim appear in the quote (shortcut: lexical overlap, not entailment)."""
+    cw = _words(claim)
+    return bool(cw) and len(cw & _words(quote)) / len(cw) >= SUPPORT_MIN
+
+
 def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
+    """Strict check of a model card. Label IDs alone prove nothing: every claim must carry a verbatim quote found in
+    a cited excerpt of the right side (C/H) and the claim text must be mostly made of that quote's content words."""
     rel = obj.get("relation") if isinstance(obj, dict) else None
     if rel not in ("not_related", "same_kind_of_problem", "same_decision_or_proposal", "same_risk"):
         return None, ["relation missing or invalid"]
@@ -206,38 +249,75 @@ def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
         return {"related": False}, []
     probs = []
 
-    def ids(x, need: tuple[str, ...]):
-        got = [i.strip() for i in (x or {}).get("ids", []) if isinstance(i, str)] if isinstance(x, dict) else []
-        if not got or any(i not in pack for i in got):
-            probs.append(f"unknown or missing ids {got}")
+    def s(x, n):
+        return " ".join(x.split())[:n] if isinstance(x, str) and x.strip() else None
+
+    def ids(x, need: tuple[str, ...], what: str):
+        raw = x.get("ids") if isinstance(x, dict) else None
+        got = [i.strip() for i in raw if isinstance(i, str)] if isinstance(raw, list) else []
+        if not got or len(got) > 8 or any(i not in pack for i in got):
+            probs.append(f"{what}: unknown or missing ids {got}")
             return None
         if any(not any(i.startswith(p) for i in got) for p in need):
-            probs.append(f"needs a {'/'.join(need)} citation, got {got}")
+            probs.append(f"{what}: needs a {'/'.join(need)} citation, got {got}")
             return None
         return got
 
-    def txt(x, n=500):
-        s = x.get("text") if isinstance(x, dict) else x
-        return s.strip()[:n] if isinstance(s, str) and s.strip() else None
+    def quote(x, key, side: str, got: list[str] | None, what: str):
+        """The quote text if it is verbatim inside a cited `side` label and has enough content; else None."""
+        q = s(x.get(key) if isinstance(x, dict) else None, 300)
+        if not q or not got:
+            probs.append(f"{what}: {key} missing")
+            return None
+        nq = echo_ai.norm(q)
+        if len(_words(q)) < 3 or len(nq.split()) > 40:
+            probs.append(f"{what}: {key} must be 3-40 words with real content")
+            return None
+        if not any(nq in echo_ai.norm(pack[i].get("text") or "") for i in got if i.startswith(side)):
+            probs.append(f"{what}: {key} is not word for word in the cited {side} excerpt")
+            return None
+        return q
 
     card = {"related": True, "relation": rel}
-    for key, need in (("current_problem", ("C",)), ("past_problem", ("H",)), ("why_relevant", ("C", "H"))):
-        t, i = txt(obj.get(key)), ids(obj.get(key), need)
-        if not t or not i:
-            probs.append(f"{key} invalid")
-        card[key] = {"text": t, "ids": i}
+    for key, need in (("current_problem", ("C",)), ("past_problem", ("H",))):
+        x = obj.get(key)
+        t, i = s(x.get("text") if isinstance(x, dict) else None, 500), ids(x, need, key)
+        q = quote(x, "quote", need[0], i, key)
+        if not t or not i or not q or not _supported(t, q):
+            probs.append(f"{key} invalid or not supported by its quote")
+        card[key] = {"text": t, "ids": i, "quote": q}
+    x = obj.get("why_relevant")
+    t, i = s(x.get("text") if isinstance(x, dict) else None, 500), ids(x, ("C", "H"), "why_relevant")
+    cq, hq = quote(x, "c_quote", "C", i, "why_relevant"), quote(x, "h_quote", "H", i, "why_relevant")
+    if not t or not i or not cq or not hq or not _supported(t, cq + " " + hq):
+        probs.append("why_relevant invalid or not supported by its quotes")
+    card["why_relevant"] = {"text": t, "ids": i, "c_quote": cq, "h_quote": hq}
     tried = []
-    for a in (obj.get("tried") or [])[:4]:
-        i = ids(a, ("H",)) if isinstance(a, dict) else None
-        if i and txt(a.get("action")) and a.get("outcome") in ("worked", "failed", "partial", "unclear"):
-            tried.append({"action": txt(a.get("action"), 300), "outcome": a["outcome"], "ids": i})
+    for a in (obj.get("tried") if isinstance(obj.get("tried"), list) else [])[:4]:
+        if not isinstance(a, dict):
+            continue
+        n = len(probs)
+        act, i = s(a.get("action"), 300), ids(a, ("H",), "tried")
+        q = quote(a, "quote", "H", i, "tried")
+        del probs[n:]  # a bad tried item is dropped, not a reason to reject the card
+        out = a.get("outcome")
+        if not act or not i or not q or out not in ("worked", "failed", "partial", "unclear") or not _supported(act, q):
+            continue
+        if out != "unclear" and not _OUTCOME_CUES[out].search(echo_ai.norm(q)):
+            out = "unclear"  # never show an outcome the quote does not state
+        tried.append({"action": act, "outcome": out, "ids": i, "quote": q})
     card["tried"] = sorted(tried, key=lambda a: a["outcome"] != "failed")  # failed attempts first: what not to repeat
-    card["headline"] = " ".join((txt(obj.get("headline"), 160) or "").split()[:15]) or None
-    card["differences"] = txt(obj.get("differences"), 400)
-    card["suggestion"] = txt(obj.get("suggestion"), 300)
+    card["headline"] = " ".join((s(obj.get("headline"), 160) or "").split()[:15]) or None
+    card["differences"] = s(obj.get("differences"), 400)
+    card["suggestion"] = s(obj.get("suggestion"), 300)
     if not card["suggestion"]:
         probs.append("suggestion missing")
     return (None if probs else card), probs
+
+
+class _Gated(Exception):
+    def __init__(self, v: dict):
+        self.v = v
 
 
 def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None = None) -> dict:
@@ -245,7 +325,11 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
     store.set_status(vid, discovery_status="running")
     ranked, facts = candidates(store, vid, kg)
     from .policy import examples_block
-    system = CARD_SYSTEM + examples_block(policy)  # worked examples of the procedure, never evidence
+    # with the precision verifier on, the card is generated only after a validated "related" verdict and without
+    # judge examples (the verifier carries the examples, if any); otherwise the policy's examples go to the judge
+    use_verifier = verifier.ENABLED and echo_ai.enabled()
+    vset = verifier.load_set() if use_verifier else None
+    system = CARD_SYSTEM + ("" if use_verifier else examples_block(policy))  # examples: procedure only, never evidence
     made, rejected, per_project = 0, 0, Counter()
     selected: list[str] = []
     lexical = facts.get("lexical_method") is not None
@@ -281,11 +365,17 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
         if echo_ai.enabled():
             prompt = "\n\n".join(echo_ai.source_block(k, h) for k, h in pack.items())
             try:
+                if use_verifier:
+                    v, vmeta = verifier.verify(pack, prompt, call, vset)
+                    signals["verifier"] = {**v, "set": vset and {"id": vset["id"], "examples_sha256": vset["examples_sha256"]},
+                                           "model": (vmeta or {}).get("model")}
+                    if v["verdict"] != "related":
+                        raise _Gated(v)
                 obj, meta = call(system, prompt, CARD_SCHEMA, CARD_TOKENS)
                 card, probs = validate_card(obj, pack)
                 if card is None:
                     obj, meta2 = call(system, prompt + "\n\nYour previous reply was rejected: " + "; ".join(probs)[:500]
-                                      + ". Cite only labels shown above.", CARD_SCHEMA, CARD_TOKENS)
+                                      + ". Cite only labels shown above and copy quotes word for word from them.", CARD_SCHEMA, CARD_TOKENS)
                     card, probs = validate_card(obj, pack)
                     meta = {**meta2, "ms": meta["ms"] + meta2["ms"]}
                 if card is None:
@@ -294,10 +384,12 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
                     status, mode = "rejected", f"AI judged not related ({meta['model']})"
                 else:
                     insight, mode = {**card, "meta": meta}, f"AI explained ({meta['model']})"
+            except _Gated as g:
+                status, mode = "rejected", f"verifier: {g.v['verdict']} ({g.v.get('category') or g.v.get('problem')})"
             except echo_ai.AIError as e:
                 mode = f"retrieval-only ({e})"
-        if lexical and best["memory_recalled"] and status == "shown" and insight is None:
-            continue  # memory-only candidates need the AI verdict before Echo can show them
+        if best.get("memory_recalled") and status == "shown" and insight is None:
+            continue  # below the normal gate, a memory-recalled candidate is shown only with a validated AI card
         saved = store.save_discovery({"new_version": vid, "old_version": old_vid, "score": best["score"], "signals": signals,
                                       "sources": sources, "insight": insight, "mode": mode, "status": status})
         if status == "shown":
