@@ -99,6 +99,9 @@ def _process(vid: str, discover: bool):
     try:
         st = store()
         index_version(st, vid)
+        if os.environ.get("ECHO_MEMORY", "1") == "1":
+            from . import memory  # compiled before discovery, so the new record's memory can recall older ones
+            memory.compile_version(st, vid)
         if discover:
             echo_discovery.scan(st, vid, kg=graph())
         _SLOW.submit(_layers, vid)
@@ -385,7 +388,8 @@ def changes(doc_id: str, frm: str | None = None, to: str | None = None):
 @app.get("/versions/{vid}")
 def version(vid: str):
     st = store()
-    return {**_404(st.version, vid), "chunk_list": st.chunks_of(vid), "discoveries": st.discoveries(new_version=vid)}
+    return {**_404(st.version, vid), "chunk_list": st.chunks_of(vid), "discoveries": st.discoveries(new_version=vid),
+            "memory": st.memory(vid)}
 
 
 @app.get("/chunks/{cid}")

@@ -32,6 +32,11 @@ COS_GRAPH = float(os.environ.get("ECHO_DISCOVERY_COSINE_GRAPH", "0.42"))
 # Off by default: on the held-out notes the rescue added one wrong-target card and recovered no miss (docs/RESULTS.md).
 GRAPH_RESCUE = os.environ.get("ECHO_DISCOVERY_GRAPH_RESCUE", "0") == "1"
 GRAPH_TOP = 3
+# Compiled-memory recall: older records whose compiled memory (problem narratives + synonym terms) ranks in the top
+# MEM_TOP for the new record may pass with a lower similarity floor; the AI judge still decides and may say not_related.
+MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "1") == "1"
+MEM_TOP = int(os.environ.get("ECHO_DISCOVERY_MEMORY_TOP", "2"))
+COS_MEM = float(os.environ.get("ECHO_DISCOVERY_COSINE_MEMORY", "0.40"))
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
 
 CARD_SCHEMA = {
@@ -119,6 +124,14 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
 
     ns, hs = _sentence_rows(store, [vid]), _sentence_rows(store, list(hist))
     out = []
+    mem_rank: dict[str, int] = {}
+    if MEMORY_RECALL:
+        m = store.memory(vid)
+        q = " ".join([c["text"] for c in new_chunks] + (m.get("terms") or [])
+                     + [e.get("problem", "") for e in m["entries"] if e["kind"] == "narrative"])
+        mem_rank = {ov: i for i, ov in enumerate(store.memory_search(q, hist, MEM_TOP), 1)}
+        if mem_rank:
+            facts["memory_recall"] = len(mem_rank)
     if ns and hs and len(ns[0]["emb"]) == len(hs[0]["emb"]):
         facts["mode"] = "semantic (sentence embeddings)"
         S = np.frombuffer(b"".join(r["emb"] for r in ns), dtype=np.float32).reshape(len(ns), -1)
@@ -140,14 +153,16 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
             js = sorted(js, key=lambda j: -best_val[j])[:2]
             score = float(np.mean([best_val[j] for j in js]))
             via_graph = GRAPH_RESCUE and graph_rank.get(ov, 99) <= GRAPH_TOP
-            if score < COS_T and not (via_graph and score >= COS_GRAPH):
+            via_memory = ov in mem_rank and score >= COS_MEM
+            if score < COS_T and not (via_graph and score >= COS_GRAPH) and not via_memory:
                 continue
             j0 = js[0]
             nrow, hrow = ns[best_new[j0]], hs[j0]
             lex, shared = lexical(store.chunk(nrow["chunk_id"])["text"], old_chunks[hrow["chunk_id"]]["text"])
             out.append({"old_version": ov, "score": round(score, 4), "cosine": round(score, 4), "lexical": round(lex, 4),
-                        "shared_terms": shared, "graph_rank": graph_rank.get(ov),
-                        "graph_rescued": score < COS_T, "graph_entities": graph_entities if ov in graph_rank else [],
+                        "shared_terms": shared, "graph_rank": graph_rank.get(ov), "memory_rank": mem_rank.get(ov),
+                        "memory_recalled": score < COS_T and via_memory,
+                        "graph_rescued": score < COS_T and via_graph, "graph_entities": graph_entities if ov in graph_rank else [],
                         "pairs": [{"new_chunk": ns[best_new[j]]["chunk_id"], "old_chunk": hs[j]["chunk_id"],
                                    "new_sentence": ns[best_new[j]]["text"], "old_sentence": hs[j]["text"],
                                    "similarity": round(float(best_val[j]), 4)} for j in js]})
@@ -157,9 +172,12 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
         for ch in new_chunks:
             for oid, oc in old_chunks.items():
                 lex, shared = lexical(ch["text"], oc["text"])
-                if lex >= LEX_T and lex > best.get(oc["version_id"], {}).get("score", -1):
+                passes = lex >= LEX_T or oc["version_id"] in mem_rank  # memory can recall what shared words miss
+                if passes and lex > best.get(oc["version_id"], {}).get("score", -1):
                     best[oc["version_id"]] = {"old_version": oc["version_id"], "score": round(lex, 4), "cosine": None,
                                               "lexical": round(lex, 4), "shared_terms": shared,
+                                              "memory_rank": mem_rank.get(oc["version_id"]),
+                                              "memory_recalled": lex < LEX_T,
                                               "pairs": [{"new_chunk": ch["id"], "old_chunk": oid}]}
         out = list(best.values())
     out.sort(key=lambda p: -p["score"])
@@ -245,6 +263,7 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None) -> dict:
                    "matched": [{k: p.get(k) for k in ("new_sentence", "old_sentence", "similarity")} for p in best["pairs"]
                                if p.get("new_sentence")],
                    "graph_rank": best.get("graph_rank"), "graph_rescued": best.get("graph_rescued", False),
+                   "memory_rank": best.get("memory_rank"), "memory_recalled": best.get("memory_recalled", False),
                    "graph_entities": [e.get("name") for e in best.get("graph_entities", [])],
                    "mode": facts.get("mode"), "threshold": {"cosine": COS_T, "lexical": LEX_T, "cosine_with_graph": COS_GRAPH}}
         insight, mode, status = None, "retrieval-only (AI off)", "shown"

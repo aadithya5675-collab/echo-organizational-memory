@@ -75,6 +75,7 @@ def _clean_globals(monkeypatch):
     monkeypatch.setattr(echo_ai, "PROVIDER", "ollama")  # AI "on"; chat itself is always replaced by FakeLLM
     monkeypatch.setenv("ECHO_GRAPH", "0")  # the optional LightRAG / Graphiti layers never start in tests unless a test opts in
     monkeypatch.setenv("ECHO_FACTS", "0")
+    monkeypatch.setenv("ECHO_MEMORY", "0")  # the memory compiler would call the real model from the background worker
     yield
     ops._HITS.clear()
     auth._fails.clear()
