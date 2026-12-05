@@ -93,6 +93,13 @@ _POOL = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-index")
 _SLOW = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-graph")
 
 
+def _submit_slow(vid: str):
+    try:
+        _SLOW.submit(_layers, vid)
+    except RuntimeError:  # the process is shutting down (restart/redeploy): optional layers resume at next start
+        pass
+
+
 def _layers(vid: str):
     if not (graph().enabled or facts().enabled):
         return
@@ -115,7 +122,7 @@ def _process(vid: str, discover: bool):
             memory.compile_version(st, vid)
         if discover:
             echo_discovery.scan(st, vid, kg=graph(), policy=active_policy())
-        _SLOW.submit(_layers, vid)
+        _submit_slow(vid)
     except Exception:
         ops.log.error(json.dumps({"echo_index_error": vid, "error": traceback.format_exc()[-800:]}))
         try:
@@ -138,7 +145,7 @@ def resume_pending():
         if vid not in st.pending_versions("discovery_status"):
             _POOL.submit(_process, vid, False)
     for vid in st.eligible():  # layers skip versions they already hold
-        _SLOW.submit(_layers, vid)
+        _submit_slow(vid)
 
 
 # ---------- seed + demo login ----------
