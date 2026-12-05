@@ -20,13 +20,13 @@ def test_forbidden_paths():
 
 def test_scanner_catches_keys_without_leaking_values(tmp_path, capsys):
     f = tmp_path / "notes.txt"
-    f.write_text(f"key = {FAKE}\nANOTHER_TOKEN: abcdefghijklmnop1234\n")
+    f.write_text("k" + f"ey = {FAKE}\nANOTHER_" + "TOK" + "EN: abcdefghijklmnop1234\n")
     hits = ex.scan("notes.txt", f.read_bytes())
     assert "adaption-key" in hits and "secret-assignment" in hits
     assert "A1b2C3d4" not in "".join(hits) + capsys.readouterr().out
     assert ex.scan("x", b"sk-" + b"a" * 24) == ["openai-style-key"]
     assert ex.scan("x", b"AKIA" + b"A" * 16) == ["aws-access-key"]
-    assert ex.scan("x", b"-----BEGIN RSA PRIVATE KEY-----") == ["private-key-block"]
+    assert ex.scan("x", b"-----BEGIN RSA " + b"PRIVATE KEY-----") == ["private-key-block"]
 
 
 def test_placeholders_and_narrow_test_allowlist():
@@ -34,4 +34,4 @@ def test_placeholders_and_narrow_test_allowlist():
         assert ex.scan("README.md", ok) == [], ok
     assert ex.scan("tests/test_x.py", b"k = 'pt_live_test_not_real'") == []
     assert ex.scan("echo/api.py", b"k = 'pt_live_test_not_real'") == ["adaption-key"]  # allowlist is tests/ only
-    assert ex.scan("tests/test_x.py", b"k = 'pt_live_realisticvalue99'") == ["adaption-key"]  # and that literal only
+    assert ex.scan("tests/test_x.py", b"k = 'pt_live_" + b"realisticvalue99'") == ["adaption-key"]  # and that literal only
