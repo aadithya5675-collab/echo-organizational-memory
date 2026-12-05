@@ -268,8 +268,13 @@ class Store:
             if not ids or len(state) != len(set(ids)) or any(r["archived"] for r in state.values()):
                 return False
             return c.execute(
-                "INSERT OR IGNORE INTO discoveries(id, new_version, old_version, score, signals, sources, insight, mode, status,"
-                " created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO discoveries(id, new_version, old_version, score, signals, sources, insight, mode, status,"
+                " created_at) VALUES(?,?,?,?,?,?,?,?,?,?)"
+                # a rescan replaces a card saved while the model was off with the model's verdict; judged or reviewed cards stay
+                " ON CONFLICT(new_version, old_version) DO UPDATE SET score=excluded.score, signals=excluded.signals,"
+                " sources=excluded.sources, insight=excluded.insight, mode=excluded.mode, status=excluded.status"
+                " WHERE discoveries.mode LIKE 'retrieval-only%' AND excluded.mode NOT LIKE 'retrieval-only%' AND discoveries.feedback IS NULL"
+                " AND NOT EXISTS(SELECT 1 FROM reviews r WHERE r.discovery_id=discoveries.id)",
                 (uuid.uuid4().hex, card["new_version"], card["old_version"], card["score"], json.dumps(card["signals"]),
                  json.dumps(card["sources"]), json.dumps(card.get("insight")) if card.get("insight") else None,
                  card["mode"], card["status"], now_iso())).rowcount > 0

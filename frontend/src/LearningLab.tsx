@@ -298,7 +298,7 @@ function Kpi({ label, value, hint }: { label: string; value: string; hint?: stri
   return (
     <div className="rounded-xl border border-line bg-surface p-4 shadow-sm">
       <dt className={eyebrow}>{label}</dt>
-      <dd className={`mt-1 font-mono text-sm break-all ${unset ? muted : 'font-medium'}`}>{value}</dd>
+      <dd className={`mt-1 font-mono text-sm [overflow-wrap:anywhere] ${unset ? muted : 'font-medium'}`}>{value}</dd>
       {hint && <dd className={`mt-0.5 text-xs ${muted}`}>{hint}</dd>}
     </div>
   )

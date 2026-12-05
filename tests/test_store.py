@@ -107,6 +107,17 @@ def test_archive_hides_document_everywhere_and_unarchive_restores(store):
     assert set(store.eligible()) == {v["id"]}
 
 
+def test_rescan_upgrades_only_model_less_cards(store):
+    a, b = add(store, "a", OLD, project="Horizon"), add(store, "b", "Nova pool starvation again.", project="Nova")
+    srcs = [{"label": "H1", "chunk_id": store.chunks_of(a["id"])[0]["id"]}]
+    card = {"new_version": b["id"], "old_version": a["id"], "score": .9, "signals": {}, "sources": srcs, "status": "shown"}
+    mode = lambda: store.discoveries()[0]["mode"] if store.discoveries() else None
+    assert store.save_discovery({**card, "mode": "retrieval-only (model unavailable (truncated))"})
+    assert not store.save_discovery({**card, "mode": "retrieval-only (AI off)"}) and mode().startswith("retrieval-only (model")
+    assert store.save_discovery({**card, "mode": "AI explained (m)", "insight": {"headline": "x"}}) and mode() == "AI explained (m)"
+    assert not store.save_discovery({**card, "mode": "retrieval-only (AI off)"}) and mode() == "AI explained (m)"
+
+
 def test_delete_cascades_everything(store, fake_embed):
     from echo.retrieval import index_version
     a = add(store, "a", OLD + " Root cause was pool starvation after failover.", project="Horizon")
