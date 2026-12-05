@@ -1,8 +1,8 @@
 # Echo evaluation results
 
 All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
-the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records,
-including every generated answer and card, are in `results/run*/results.json`. **Small samples:** treat every
+the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records
+(every generated answer and card) are written by the script to `results/<run>/results.json`; they are not committed. **Small samples:** treat every
 number as indicative, not as general accuracy.
 
 - Hardware: laptop, AMD Ryzen (16 logical CPUs), NVIDIA RTX 4060 Laptop GPU (8 GB), Windows 11, Ollama 0.40.
@@ -81,7 +81,7 @@ to 0.47. Both misses are false negatives below the gate — the system errs towa
 ## 4. Not measured
 - Time saved for real users (no user study was run; no percentage is claimed).
 - Performance on real organizational data, long documents, or corpora beyond a few hundred chunks.
-- Cloud latency under load (the cloud copy has no AI; see `docs/CLOUD.md`).
+- Cloud latency under load (the cloud copy has no AI; see `docs/ARCHITECTURE.md` (Cloud deployment)).
 
 ## Reproduce
 ```powershell

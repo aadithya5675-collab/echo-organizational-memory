@@ -1,4 +1,4 @@
-"""Builds docs/horizon-release-4.2-retrospective-2026-04.pdf (synthetic, text-based, 2 pages).
+"""Builds samples/docs/horizon-release-4.2-retrospective-2026-04.pdf (synthetic, text-based, 2 pages).
 Dev-only: needs reportlab (`pip install reportlab`). The generated PDF is committed so Echo itself never needs it."""
 from pathlib import Path
 
@@ -6,7 +6,7 @@ from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import getSampleStyleSheet
 from reportlab.platypus import PageBreak, Paragraph, SimpleDocTemplate, Spacer
 
-OUT = Path(__file__).resolve().parent / "docs" / "horizon-release-4.2-retrospective-2026-04.pdf"
+OUT = Path(__file__).resolve().parent.parent / "samples" / "docs" / "horizon-release-4.2-retrospective-2026-04.pdf"
 ss = getSampleStyleSheet()
 H1, H2, P = ss["Title"], ss["Heading2"], ss["BodyText"]
 

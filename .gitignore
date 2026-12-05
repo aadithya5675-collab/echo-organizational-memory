@@ -1,7 +1,10 @@
+# Python
 .venv/
 __pycache__/
 *.pyc
 .pytest_cache/
+
+# Runtime data, secrets and local databases (never committed)
 data/
 .env
 .env.*
@@ -10,6 +13,17 @@ data/
 *.sqlite
 *.sqlite-*
 demo-login.txt
+
+# Evaluation output (regenerate with scripts/eval.py; summary lives in docs/RESULTS.md)
+results/
+
+# Frontend
 frontend/node_modules/
 frontend/dist/
-results/raw-private/
+
+# Editors, OS, AI tooling (local only)
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
+.claude/

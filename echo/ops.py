@@ -1,5 +1,5 @@
 """Small operational helpers. Adapted from the pre-existing ADE project (ade/ops.py, ade/llm.py) by the same
-owner; see DISCLOSURE.md. Request logs carry metadata only (method, path, status, time, user), never bodies."""
+owner. Request logs carry metadata only (method, path, status, time, user), never bodies."""
 import json
 import logging
 import sys

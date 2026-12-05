@@ -1,4 +1,4 @@
-"""Echo authentication, adapted from the pre-existing ADE project (ade/auth.py, same owner; see DISCLOSURE.md).
+"""Echo authentication, adapted from the pre-existing ADE project (ade/auth.py, same owner).
 
 Local users with scrypt-hashed passwords, HMAC-signed bearer tokens, two roles.
 

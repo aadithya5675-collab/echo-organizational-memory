@@ -15,7 +15,6 @@ searchable memory that:
    silent, and shows what it suppressed.
 
 Built for TRIVORA 2026 (Project Echo). **Cloud demo:** https://echo-memory-a0md.onrender.com (search-only mode, synthetic data re-seeded on each start; first request after idle takes about a minute). All sample data is synthetic (Northstar Engineering, a fictional company).
-Pre-existing components and AI-tool use are disclosed in [DISCLOSURE.md](DISCLOSURE.md).
 
 ## Run it locally (about 5 minutes)
 Needs Python 3.12, Node.js 20+ and, for the AI, [Ollama](https://ollama.com).
@@ -57,9 +56,9 @@ Without Ollama Echo still works: search is keyword-only (BM25), answers become s
 Full walkthrough: [docs/DEMO.md](docs/DEMO.md).
 
 ## Docs
-[Architecture](docs/ARCHITECTURE.md) · [AI and responsible use](docs/AI.md) · [Evaluation results](docs/RESULTS.md) ·
-[Demo script](docs/DEMO.md) · [Cloud](docs/CLOUD.md) · [Requirement matrix](docs/ACCEPTANCE.md) ·
-[Disclosure](DISCLOSURE.md)
+[Architecture](docs/ARCHITECTURE.md) · [AI and responsible use](docs/AI.md) · [Evaluation results](docs/RESULTS.md)
+[Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md)
+
 
 ## Tests and evaluation
 ```powershell
@@ -71,6 +70,16 @@ Full walkthrough: [docs/DEMO.md](docs/DEMO.md).
 ## Stack
 FastAPI, SQLite (FTS5, WAL), NumPy, pypdfium2, React 19 + TypeScript + Tailwind CSS v4 (Vite), Ollama with
 `qwen3:8b` and `all-minilm`. No vector or graph database, no paid API, no training.
+
+## Credits
+- Libraries: FastAPI, Uvicorn, Pydantic, httpx, NumPy, pypdfium2 (PDFium), SQLite FTS5, React, Vite, TypeScript,
+  Tailwind CSS; pytest and reportlab for development.
+- Models (local, via Ollama): `qwen3:8b` (Qwen, Apache-2.0) and `all-minilm` (sentence-transformers, Apache-2.0).
+- Reused from the author's earlier project ADE: login/token handling (`echo/auth.py`), request-log and rate-limit
+  helpers (`echo/ops.py`) and the frontend build configuration.
+- Ideas (no code) from Groundhog CI, Zep/Graphiti's temporal model and the "Context Graphs for Proactive Enterprise
+  Agents" preprint; RAG (Lewis et al., 2020) and Reciprocal Rank Fusion (Cormack et al., 2009).
+- Sample data is synthetic (Northstar Engineering is fictional).
 
 ## License
 MIT. Sample documents are synthetic and may be reused freely.
