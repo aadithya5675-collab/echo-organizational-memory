@@ -16,6 +16,9 @@ COPY echo/ ./echo/
 COPY samples/manifest.json ./samples/manifest.json
 COPY samples/docs/ ./samples/docs/
 COPY samples/live/ ./samples/live/
+COPY adapt/policies/ ./adapt/policies/
+COPY adapt/results/ ./adapt/results/
+COPY adapt/manifest.json ./adapt/manifest.json
 COPY --from=ui /ui/dist ./ui
 RUN useradd --create-home --uid 10001 echo && mkdir -p /data && chown echo /data
 USER echo

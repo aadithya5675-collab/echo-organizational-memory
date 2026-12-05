@@ -1,6 +1,7 @@
-# Render blueprint for ECHO (free web service, Docker). Cloud mode: authenticated upload, indexing, library,
-# BM25 search, history, timeline and discovery with retrieval-only cards. No LLM and no embedding model run here
-# (they do not fit a 512 MB free instance), and the page says so. The free filesystem is ephemeral: the synthetic
+# Render blueprint for ECHO (free web service, Docker). Generation runs on Adaption hosted inference
+# (ADAPTION_API_KEY is a dashboard secret, never in the repo); without the key the app falls back to labelled
+# search-only mode. No local model or embedding model runs here (512 MB free instance): retrieval is BM25 plus the
+# compiled memory index. The free filesystem is ephemeral: the synthetic
 # library is re-seeded on every start and uploads are lost on restart, deploy or idle spin-down.
 services:
   - type: web
@@ -11,7 +12,13 @@ services:
     healthCheckPath: /health
     envVars:
       - key: ECHO_LLM_PROVIDER
-        value: "off"
+        value: adaption
+      - key: ECHO_LLM_MODEL
+        value: qwen3.8-27b
+      - key: ECHO_ADAPTION_REASONING
+        value: none
+      - key: ADAPTION_API_KEY     # set the value in the Render dashboard (Environment); never committed
+        sync: false
       - key: ECHO_EMBED_MODEL
         value: "off"
       - key: ECHO_REQUIRE_SECRET_KEY
