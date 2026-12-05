@@ -42,6 +42,15 @@ CREATE VIRTUAL TABLE IF NOT EXISTS chunks_fts USING fts5(body, chunk_id UNINDEXE
 CREATE TABLE IF NOT EXISTS memory_items(
   id TEXT PRIMARY KEY, chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL,
   quote TEXT NOT NULL, method TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS memory_entries(
+  id TEXT PRIMARY KEY, version_id TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
+  chunk_id TEXT NOT NULL REFERENCES chunks(id) ON DELETE CASCADE, kind TEXT NOT NULL, data TEXT NOT NULL,
+  excerpt TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS memory_status(
+  version_id TEXT PRIMARY KEY REFERENCES versions(id) ON DELETE CASCADE, policy TEXT NOT NULL, status TEXT NOT NULL,
+  entries INTEGER NOT NULL DEFAULT 0, dropped INTEGER NOT NULL DEFAULT 0, terms TEXT, provider TEXT, model TEXT,
+  error TEXT, updated_at TEXT NOT NULL);
+CREATE VIRTUAL TABLE IF NOT EXISTS memory_fts USING fts5(body, version_id UNINDEXED, tokenize='porter unicode61');
 CREATE TABLE IF NOT EXISTS discoveries(
   id TEXT PRIMARY KEY, new_version TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE,
   old_version TEXT NOT NULL REFERENCES versions(id) ON DELETE CASCADE, score REAL NOT NULL, signals TEXT NOT NULL,
@@ -187,10 +196,56 @@ class Store:
         with self.conn() as c:
             ids = [r[0] for r in c.execute("SELECT c.id FROM chunks c JOIN versions v ON v.id=c.version_id WHERE v.doc_id=?", (doc_id,))]
             c.executemany("DELETE FROM chunks_fts WHERE chunk_id=?", [(i,) for i in ids])
+            c.execute("DELETE FROM memory_fts WHERE version_id IN (SELECT id FROM versions WHERE doc_id=?)", (doc_id,))
             # cards cite secondary sources by chunk id inside JSON (no FK), so remove every card citing ANY of these chunks
             c.execute("DELETE FROM discoveries WHERE EXISTS (SELECT 1 FROM json_each(discoveries.sources) s"
                       " WHERE json_extract(s.value, '$.chunk_id') IN (SELECT value FROM json_each(?)))", (json.dumps(ids),))
             return c.execute("DELETE FROM documents WHERE id=? AND workspace=?", (doc_id, WORKSPACE)).rowcount > 0
+
+    # ---------- compiled memory (derived index, never evidence) ----------
+    def save_memory(self, vid: str, policy: str, status: str, entries: list[dict], terms: list[str], dropped: int,
+                    provider: str | None, model: str | None, error: str | None = None) -> bool:
+        """Replace a version's compiled memory in one transaction. Refused if the version or a cited chunk is gone or
+        the document is archived (an extraction that finished after a delete never resurrects anything)."""
+        with self.conn() as c:
+            ok = c.execute("SELECT 1 FROM versions v JOIN documents d ON d.id=v.doc_id WHERE v.id=? AND d.workspace=?"
+                           " AND d.archived=0", (vid, WORKSPACE)).fetchone()
+            live = {r[0] for r in c.execute("SELECT id FROM chunks WHERE version_id=?", (vid,))}
+            if not ok or any(e["chunk_id"] not in live for e in entries):
+                return False
+            c.execute("DELETE FROM memory_entries WHERE version_id=?", (vid,))
+            c.execute("DELETE FROM memory_fts WHERE version_id=?", (vid,))
+            for e in entries:
+                c.execute("INSERT INTO memory_entries(id, version_id, chunk_id, kind, data, excerpt) VALUES(?,?,?,?,?,?)",
+                          (uuid.uuid4().hex, vid, e["chunk_id"], e["kind"], json.dumps(e["data"]), e["excerpt"]))
+            body = "\n".join(terms +[" ".join(str(v) for v in e["data"].values() if isinstance(v, str)) for e in entries])
+            if body.strip():
+                c.execute("INSERT INTO memory_fts(body, version_id) VALUES(?,?)", (body, vid))
+            c.execute("INSERT OR REPLACE INTO memory_status(version_id, policy, status, entries, dropped, terms, provider,"
+                      " model, error, updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
+                      (vid, policy, status, len(entries), dropped, json.dumps(terms), provider, model, error, now_iso()))
+            return True
+
+    def memory(self, vid: str) -> dict:
+        with self.conn() as c:
+            st = c.execute("SELECT * FROM memory_status WHERE version_id=?", (vid,)).fetchone()
+            rows = c.execute("SELECT m.kind, m.data, m.excerpt, m.chunk_id, ch.loc FROM memory_entries m JOIN chunks ch"
+                             " ON ch.id=m.chunk_id WHERE m.version_id=? ORDER BY m.kind, ch.ordinal", (vid,)).fetchall()
+        out = {"status": "not compiled", "entries": []} if not st else {**dict(st), "terms": json.loads(st["terms"] or "[]")}
+        out["entries"] = [{"kind": r["kind"], **json.loads(r["data"]), "excerpt": r["excerpt"], "chunk_id": r["chunk_id"],
+                           "loc": r["loc"]} for r in rows]
+        return out
+
+    def memory_search(self, query: str, versions: dict, limit: int = 10) -> list[str]:
+        """Version ids ranked by BM25 over compiled memory, restricted to `versions` (scope applied before ranking)."""
+        from .retrieval import fts_query
+        q = fts_query(query)
+        if not q or not versions:
+            return []
+        with self.conn() as c:
+            return [r[0] for r in c.execute(
+                "SELECT version_id FROM memory_fts WHERE memory_fts MATCH ? AND version_id IN (SELECT value FROM json_each(?))"
+                " ORDER BY bm25(memory_fts) LIMIT ?", (q, json.dumps(list(versions)), limit))]
 
     # ---------- discovery cards ----------
     @staticmethod
