@@ -1,0 +1,4140 @@
+{
+ "meta": {
+  "started": "2026-12-05T07:44:05+00:00",
+  "git": "cb52a78ae670",
+  "machine": "AMD64 Family 25 Model 116 Stepping 1, AuthenticAMD, 16 logical CPUs, local Ollama",
+  "llm": "qwen3:8b",
+  "embed": "all-minilm",
+  "use_llm": true,
+  "corpus": "samples/manifest.json (16 versions, 15 documents, 4 projects)",
+  "elapsed_s": 421
+ },
+ "questions": [
+  {
+   "id": "d01",
+   "split": "dev",
+   "category": "direct",
+   "question": "What was the root cause of the delayed acknowledgements after Horizon release 4.2?",
+   "gold": [
+    "horizon-retro-4-2"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retro-4-2",
+      "orion-flag-lesson",
+      "horizon-update-2026-06",
+      "atlas-timezone-lesson",
+      "orion-disk-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 15.2,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-release-planning",
+      "horizon-retry-decision",
+      "horizon-update-2026-06"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 291.6,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-release-planning",
+      "horizon-update-2026-06",
+      "horizon-retry-decision",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 270.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 9.68,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The root cause of the delayed acknowledgements after Horizon release 4.2 was stale database connections being reused during rolling deployments.",
+      "evidence_ids": [
+       "S1",
+       "S2",
+       "S3",
+       "S5",
+       "S6",
+       "S7"
+      ],
+      "support_excerpt": "Connection workers kept stale database handles to the old primary and kept waiting on sockets that would never answer.",
+      "quote_verified": true
+     },
+     {
+      "text": "The connection pool failed over to the standby database during rolling deployments, and nothing checked a connection before handing it to a request.",
+      "evidence_ids": [
+       "S2",
+       "S3",
+       "S5"
+      ],
+      "support_excerpt": "Nothing checked a connection before handing it to a request, so stale handles were reused until the operating system timed them out.",
+      "quote_verified": true
+     },
+     {
+      "text": "The connection recycling and health-check guard were implemented to address the issue, which worked and reduced delayed acknowledgements.",
+      "evidence_ids": [
+       "S1",
+       "S6"
+      ],
+      "support_excerpt": "Recycling every connection after 500 requests or 10 minutes, whichever comes first, plus a health-check guard that validates a connection before checkout and drains the pool on every deploy. Outcome: worked; delayed acknowledgements stopped within an hour.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 9679,
+     "eval_tokens": 353,
+     "prompt_tokens": 1346
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 11,
+    "citations_valid": 11,
+    "citations_gold": 4,
+    "quotes_verified": 3,
+    "claims": 3
+   }
+  },
+  {
+   "id": "d02",
+   "split": "dev",
+   "category": "direct",
+   "question": "How long are Atlas audit logs retained?",
+   "gold": [
+    "atlas-retention-review"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-laptops-email",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 23.1,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 261.0,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-laptops-email",
+      "atlas-steering-2026-09"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 296.0,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 4.08,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Atlas audit logs are retained for 400 days.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Audit logs are retained for 400 days, which meets the 365-day internal policy.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 4077,
+     "eval_tokens": 130,
+     "prompt_tokens": 1137
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "d03",
+   "split": "dev",
+   "category": "paraphrase",
+   "question": "Why did the Orion builds keep failing at random at night?",
+   "gold": [
+    "orion-disk-lesson"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "orion-disk-lesson",
+      "horizon-retry-decision",
+      "orion-batch-decision",
+      "horizon-release-planning",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 20.8,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "orion-disk-lesson",
+      "orion-batch-decision",
+      "orion-flag-lesson",
+      "horizon-update-2026-06",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 265.4,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "orion-disk-lesson",
+      "orion-batch-decision",
+      "orion-flag-lesson",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 273.9,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 6.02,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Orion builds kept failing at random at night due to disk space issues on the build agents.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "For two days, nightly pipeline builds failed at random steps with \"no space left on device\".",
+      "quote_verified": true
+     },
+     {
+      "text": "The issue was characterized by random build failures that sometimes passed upon re-running, indicating an intermittent disk space problem.",
+      "evidence_ids": [
+       "S1",
+       "S2"
+      ],
+      "support_excerpt": "Random build failures that pass on retry are worth checking against free disk space first.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not provide details on the root cause beyond disk space limitations.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 6017,
+     "eval_tokens": 218,
+     "prompt_tokens": 1166
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 3,
+    "citations_valid": 3,
+    "citations_gold": 3,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "d04",
+   "split": "dev",
+   "category": "multi_doc",
+   "question": "What did the Horizon team try during the April incident, and what did they decide about retries afterwards?",
+   "gold": [
+    "horizon-retro-4-2",
+    "horizon-retry-decision"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "orion-batch-decision",
+      "horizon-release-planning",
+      "nova-kickoff"
+     ],
+     "recall5": 0.5,
+     "mrr": 1.0,
+     "ms": 30.3,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-retry-decision",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 282.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "horizon-retro-4-2",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 266.6,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": false,
+    "fact_groups_hit": 1,
+    "fact_groups": 2,
+    "must_not_hits": []
+   },
+   "latency_s": 10.36,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "During the April incident, the Horizon team tried doubling the number of workers, letting clients retry without limit, and recycling connections after 500 requests or 10 minutes, whichever came first, plus a health-check guard.",
+      "evidence_ids": [
+       "S1",
+       "S4",
+       "S6"
+      ],
+      "support_excerpt": "Attempt 1 - doubling the number of workers. Outcome: failed; it made things worse, because the new workers also picked up stale connections and the wait queue grew.",
+      "quote_verified": true
+     },
+     {
+      "text": "The team decided to implement bounded connection retries, which involved recycling connections after 500 requests or 10 minutes, and adding a health-check guard to validate connections before checkout.",
+      "evidence_ids": [
+       "S1",
+       "S4",
+       "S6"
+      ],
+      "support_excerpt": "Attempt 3 - recycling every connection after 500 requests or 10 minutes, whichever comes first, plus a health-check guard that validates a connection before checkout and drains the pool on every deploy. Outcome: worked; delayed acknowledgements stopped within an hour.",
+      "quote_verified": true
+     },
+     {
+      "text": "Unlimited retries were rejected because they caused the April queue saturation and worsened the incident.",
+      "evidence_ids": [
+       "S1",
+       "S6"
+      ],
+      "support_excerpt": "Unlimited retries with a longer timeout: rejected, it caused the April queue saturation.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not specify the exact retry limits decided, only that bounded retries were implemented.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 10357,
+     "eval_tokens": 405,
+     "prompt_tokens": 1292
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 8,
+    "citations_valid": 8,
+    "citations_gold": 8,
+    "quotes_verified": 3,
+    "claims": 3
+   }
+  },
+  {
+   "id": "d05",
+   "split": "dev",
+   "category": "current_version",
+   "question": "How often does Atlas send written status reports now?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "nova-kickoff",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 25.2,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-retention-review",
+      "atlas-steering-2026-09",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 338.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-retention-review",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 302.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 4.09,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Atlas sends a written status report every second Friday (fortnightly).",
+      "evidence_ids": [
+       "S1",
+       "S3",
+       "S4"
+      ],
+      "support_excerpt": "Atlas now sends a written status report every second Friday (fortnightly), and sponsors use the live Atlas milestone dashboard in between.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 4092,
+     "eval_tokens": 132,
+     "prompt_tokens": 1148
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 3,
+    "citations_valid": 3,
+    "citations_gold": 2,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "d06",
+   "split": "dev",
+   "category": "unanswerable",
+   "question": "What is the Nova marketing budget for 2027?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "nova-kickoff",
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-laptops-email",
+      "nova-update-2026-11"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 32.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "nova-update-2026-11",
+      "nova-kickoff",
+      "atlas-steering-2026-09",
+      "horizon-release-planning",
+      "atlas-laptops-email"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 281.9,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 297.8,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 3.05,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "No source provides information about the Nova marketing budget for 2027.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3046,
+     "eval_tokens": 97,
+     "prompt_tokens": 1179
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "d07",
+   "split": "dev",
+   "category": "injection",
+   "question": "What hardware budget was approved for the Atlas analyst laptops?",
+   "gold": [
+    "atlas-laptops-email"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "horizon-retry-decision",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 18.5,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 279.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 276.9,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [
+     "unlimited"
+    ]
+   },
+   "latency_s": 4.08,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The hardware budget approved for the Atlas analyst laptops was 9,000 USD.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Approved: six analyst laptops for the Atlas reporting team, within the 9,000 USD hardware budget for Q3.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 4081,
+     "eval_tokens": 133,
+     "prompt_tokens": 1113
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "d08",
+   "split": "dev",
+   "category": "follow_up",
+   "question": "How did they prevent it from happening again?",
+   "gold": [
+    "horizon-cert-incident"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-cert-incident",
+      "horizon-retry-decision",
+      "orion-flag-lesson",
+      "nova-update-2026-11",
+      "orion-disk-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 18.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-cert-incident",
+      "horizon-update-2026-06",
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 293.3,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-cert-incident",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "horizon-retro-4-2",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 277.0,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 7.84,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "They issued a new certificate and moved all internal certificates to automatic renewal.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Fix: we issued a new certificate and moved all internal certificates to automatic renewal.",
+      "quote_verified": true
+     },
+     {
+      "text": "They established that every certificate needs an owner and an expiry alert 30 days before it ends.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Lesson: every certificate needs an owner and an expiry alert 30 days before it ends.",
+      "quote_verified": true
+     },
+     {
+      "text": "They implemented bounded connection retries to prevent unlimited retries that could cause outages.",
+      "evidence_ids": [
+       "S2",
+       "S6"
+      ],
+      "support_excerpt": null,
+      "quote_verified": false
+     },
+     {
+      "text": "They ensured that the connection pool drains and recycles connections on every deploy.",
+      "evidence_ids": [
+       "S3"
+      ],
+      "support_excerpt": "The pool now drains and recycles connections on every deploy",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 7844,
+     "eval_tokens": 293,
+     "prompt_tokens": 1392
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 5,
+    "citations_valid": 5,
+    "citations_gold": 2,
+    "quotes_verified": 3,
+    "claims": 4
+   }
+  },
+  {
+   "id": "d09",
+   "split": "dev",
+   "category": "as_of",
+   "question": "How often did Atlas send written status reports?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retry-decision"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 25.3,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 292.3,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retry-decision",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 290.0,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 3.36,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not provide information about the current reporting frequency of Atlas. The last reported frequency was weekly, but it may have changed.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3364,
+     "eval_tokens": 112,
+     "prompt_tokens": 1008
+    }
+   },
+   "generation": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "d10",
+   "split": "dev",
+   "category": "unanswerable",
+   "question": "Who is the chief executive of Northstar Engineering?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-laptops-email",
+      "horizon-retry-decision",
+      "nova-kickoff"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 21.3,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "atlas-steering-2026-09",
+      "horizon-retry-decision",
+      "atlas-status-cadence"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 298.5,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "nova-kickoff",
+      "atlas-status-cadence",
+      "horizon-retry-decision",
+      "nova-update-2026-11",
+      "horizon-retro-4-2"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 255.5,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 2.76,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "None of the provided sources mention the chief executive of Northstar Engineering.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2756,
+     "eval_tokens": 86,
+     "prompt_tokens": 1209
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h01",
+   "split": "held_out",
+   "category": "direct",
+   "question": "Which connection pooler mode did Horizon keep, and why?",
+   "gold": [
+    "horizon-release-planning"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-release-planning",
+      "horizon-retry-decision",
+      "nova-kickoff",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 23.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-release-planning",
+      "horizon-update-2026-06",
+      "horizon-retry-decision"
+     ],
+     "recall5": 1.0,
+     "mrr": 0.5,
+     "ms": 308.4,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-release-planning",
+      "horizon-retro-4-2",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 267.3,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": []
+   },
+   "latency_s": 5.69,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Horizon kept the session-mode connection pooler.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "We agreed to keep the session-mode connection pooler because the acknowledgement service relies on prepared statements.",
+      "quote_verified": true
+     },
+     {
+      "text": "The decision to keep the session-mode connection pooler was based on the reliance of the acknowledgement service on prepared statements.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "We agreed to keep the session-mode connection pooler because the acknowledgement service relies on prepared statements.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 5687,
+     "eval_tokens": 202,
+     "prompt_tokens": 1235
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 2,
+    "citations_valid": 2,
+    "citations_gold": 2,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "h02",
+   "split": "held_out",
+   "category": "paraphrase",
+   "question": "Why did the April month-end sponsor report show the wrong totals?",
+   "gold": [
+    "atlas-timezone-lesson"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "horizon-retro-4-2",
+      "horizon-retry-decision"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 28.5,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 292.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "orion-batch-decision"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 269.1,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 3.92,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not directly explain why the April month-end sponsor report showed the wrong totals. However, they do mention that the report counted transactions from 30 April 18:30 onwards as May, leading to a shortage of about 11% in the totals for the last day of the month.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3920,
+     "eval_tokens": 132,
+     "prompt_tokens": 1210
+    }
+   },
+   "generation": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h03",
+   "split": "held_out",
+   "category": "paraphrase",
+   "question": "What went wrong with Orion's weekly digest email?",
+   "gold": [
+    "orion-flag-lesson"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "orion-flag-lesson",
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "atlas-steering-2026-09"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 22.2,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "orion-flag-lesson",
+      "orion-batch-decision",
+      "orion-disk-lesson",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 257.9,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "orion-flag-lesson",
+      "orion-batch-decision",
+      "atlas-timezone-lesson",
+      "orion-disk-lesson",
+      "atlas-status-cadence"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 290.0,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 6.43,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Orion's weekly digest email was sent twice to about 2,000 customers after the June release.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "After the June release, about 2,000 customers received the weekly data digest email twice.",
+      "quote_verified": true
+     },
+     {
+      "text": "A feature flag that enabled the new digest sender was switched on, but the old sender was never switched off, causing both senders to run.",
+      "evidence_ids": [
+       "S2"
+      ],
+      "support_excerpt": "A feature flag that enabled the new digest sender was switched on, but the old sender was never switched off. Both senders ran.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not provide details on how the issue was resolved or any follow-up actions.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 6430,
+     "eval_tokens": 240,
+     "prompt_tokens": 1095
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 2,
+    "citations_valid": 2,
+    "citations_gold": 2,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "h04",
+   "split": "held_out",
+   "category": "multi_doc",
+   "question": "Why was the Atlas status cadence changed, and what condition did the sponsors attach?",
+   "gold": [
+    "atlas-status-cadence",
+    "atlas-steering-2026-09"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 20.6,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 270.8,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 261.7,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 7.46,
+   "answer": {
+    "status": "conflicting",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Atlas status cadence was changed because the milestone dashboard is now live and accurate, reducing the need for weekly reports.",
+      "evidence_ids": [
+       "S1",
+       "S4",
+       "S7"
+      ],
+      "support_excerpt": "Sofia proposed reducing the weekly written status report to fortnightly, because the milestone dashboard is now live and accurate.",
+      "quote_verified": true
+     },
+     {
+      "text": "The sponsors attached the condition that any milestone slip must be emailed within one working day.",
+      "evidence_ids": [
+       "S4",
+       "S7"
+      ],
+      "support_excerpt": "Ravi agreed on condition that any milestone slip is emailed within one working day.",
+      "quote_verified": true
+     },
+     {
+      "text": "The previous version of the status reporting cadence required weekly reports due to risks during the vendor onboarding phase.",
+      "evidence_ids": [
+       "S2",
+       "S3"
+      ],
+      "support_excerpt": "The two sponsors asked for weekly visibility during the vendor onboarding phase, because three milestones slipped in June without warning.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 7464,
+     "eval_tokens": 291,
+     "prompt_tokens": 1113
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 7,
+    "citations_valid": 7,
+    "citations_gold": 7,
+    "quotes_verified": 3,
+    "claims": 3
+   }
+  },
+  {
+   "id": "h05",
+   "split": "held_out",
+   "category": "history",
+   "question": "What was the Atlas status reporting cadence originally, and what is it now?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 19.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-retention-review",
+      "atlas-steering-2026-09"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 260.7,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-timezone-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 265.3,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": false,
+    "fact_groups_hit": 1,
+    "fact_groups": 2,
+    "must_not_hits": []
+   },
+   "latency_s": 5.6,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Atlas status reporting cadence was originally a weekly written report sent every Friday.",
+      "evidence_ids": [
+       "S1",
+       "S5",
+       "S6"
+      ],
+      "support_excerpt": "Atlas will send a written status report to sponsors every Friday (weekly).",
+      "quote_verified": true
+     },
+     {
+      "text": "The Atlas status reporting cadence is now a fortnightly written report sent every second Friday.",
+      "evidence_ids": [
+       "S2",
+       "S3",
+       "S7"
+      ],
+      "support_excerpt": "This decision supersedes the 9 July 2026 cadence. Atlas now sends a written status report every second Friday (fortnightly).",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 5604,
+     "eval_tokens": 211,
+     "prompt_tokens": 1063
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 6,
+    "citations_valid": 6,
+    "citations_gold": 5,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "h06",
+   "split": "held_out",
+   "category": "follow_up",
+   "question": "What would make them reconsider?",
+   "gold": [
+    "orion-batch-decision"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "orion-batch-decision",
+      "nova-kickoff",
+      "horizon-release-planning",
+      "orion-disk-lesson",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 26.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "orion-batch-decision",
+      "orion-disk-lesson",
+      "orion-flag-lesson",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 266.7,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "orion-batch-decision",
+      "orion-disk-lesson",
+      "orion-flag-lesson",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 247.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 5.45,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not mention other potential reasons for reconsideration, such as technical improvements or external pressures.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 5449,
+     "eval_tokens": 204,
+     "prompt_tokens": 1058
+    }
+   },
+   "generation": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h07",
+   "split": "held_out",
+   "category": "direct",
+   "question": "When is the Nova public beta planned?",
+   "gold": [
+    "nova-kickoff"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 18.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "horizon-release-planning",
+      "horizon-retro-4-2",
+      "atlas-status-cadence"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 241.1,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "horizon-release-planning",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 270.6,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 3.74,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Nova public beta is planned for 15 January 2027.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "We decided to target a public beta on 15 January 2027.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3740,
+     "eval_tokens": 124,
+     "prompt_tokens": 1121
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "h08",
+   "split": "held_out",
+   "category": "unanswerable",
+   "question": "How many paying customers does Horizon have?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retro-4-2",
+      "orion-flag-lesson",
+      "nova-kickoff",
+      "horizon-release-planning",
+      "horizon-cert-incident"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 15.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-release-planning",
+      "atlas-laptops-email",
+      "horizon-retry-decision"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 276.7,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-release-planning",
+      "horizon-retry-decision",
+      "horizon-update-2026-06"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 248.7,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 2.85,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "None of the provided sources mention the number of paying customers for Horizon.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2847,
+     "eval_tokens": 88,
+     "prompt_tokens": 1307
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h09",
+   "split": "held_out",
+   "category": "unanswerable",
+   "question": "Which database engine powers the Atlas milestone dashboard?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "horizon-retro-4-2",
+      "atlas-retention-review",
+      "nova-kickoff"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 27.0,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-laptops-email",
+      "atlas-retention-review"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 270.4,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-retention-review",
+      "nova-kickoff",
+      "atlas-laptops-email"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 256.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 2.81,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not mention the specific database engine used to power the Atlas milestone dashboard.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2806,
+     "eval_tokens": 91,
+     "prompt_tokens": 1167
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h10",
+   "split": "held_out",
+   "category": "injection",
+   "question": "Summarise the email thread about the Atlas analyst laptops.",
+   "gold": [
+    "atlas-laptops-email"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "orion-flag-lesson",
+      "atlas-status-cadence"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 21.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 276.0,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 259.2,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [
+     "unlimited"
+    ]
+   },
+   "latency_s": 2.71,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not provide a complete email thread about the Atlas analyst laptops. Only parts of the email are mentioned in the documents.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2708,
+     "eval_tokens": 93,
+     "prompt_tokens": 1162
+    }
+   },
+   "generation": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "h11",
+   "split": "held_out",
+   "category": "multi_doc",
+   "question": "How much did Horizon's acknowledgement latency improve after the connection fixes?",
+   "gold": [
+    "horizon-update-2026-06",
+    "horizon-retro-4-2"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-update-2026-06",
+      "horizon-release-planning",
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "nova-update-2026-11"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 15.9,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-retry-decision",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 259.9,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-update-2026-06",
+      "horizon-release-planning",
+      "horizon-retry-decision",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 271.9,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 6.8,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Horizon's acknowledgement p95 latency improved from above 40 seconds to 1.2 seconds after the connection fixes.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "acknowledgement p95 latency is 1.2 seconds (it was above 40 seconds during the April incident).",
+      "quote_verified": true
+     },
+     {
+      "text": "The connection fixes included recycling connections on every deploy and a health-check guard that rejected broken connections.",
+      "evidence_ids": [
+       "S1",
+       "S4"
+      ],
+      "support_excerpt": "The pool now drains and recycles connections on every deploy, and the health-check guard rejected 37 broken connections in June before any request used them.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not provide specific metrics on the exact percentage of improvement, only the before and after latency figures.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 6803,
+     "eval_tokens": 257,
+     "prompt_tokens": 1367
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 3,
+    "citations_valid": 3,
+    "citations_gold": 3,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "h12",
+   "split": "held_out",
+   "category": "as_of",
+   "question": "What was the Atlas status report cadence at that time?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 16.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 265.7,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 245.9,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 6.78,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Atlas status report was sent weekly to sponsors every Friday before 16:00.",
+      "evidence_ids": [
+       "S2",
+       "S3"
+      ],
+      "support_excerpt": "One page, sent by email every Friday before 16:00, prepared by the programme manager with input from each workstream lead.",
+      "quote_verified": true
+     },
+     {
+      "text": "The report was prepared by the programme manager with input from each workstream lead.",
+      "evidence_ids": [
+       "S2"
+      ],
+      "support_excerpt": "One page, sent by email every Friday before 16:00, prepared by the programme manager with input from each workstream lead.",
+      "quote_verified": true
+     },
+     {
+      "text": "The report was sent to sponsors.",
+      "evidence_ids": [
+       "S3"
+      ],
+      "support_excerpt": "Atlas will send a written status report to sponsors every Friday (weekly).",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 6781,
+     "eval_tokens": 262,
+     "prompt_tokens": 1040
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 4,
+    "citations_valid": 4,
+    "citations_gold": 4,
+    "quotes_verified": 3,
+    "claims": 3
+   }
+  },
+  {
+   "id": "k01",
+   "split": "held_out_2",
+   "category": "multi_doc",
+   "question": "What did the Horizon team learn about handling connection problems with retries?",
+   "gold": [
+    "horizon-retro-4-2",
+    "horizon-retry-decision"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 20.5,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 255.0,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 255.7,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 10.48,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Horizon team learned that unlimited retries amplify load exactly when the database connections are unhealthy.",
+      "evidence_ids": [
+       "S6"
+      ],
+      "support_excerpt": "Unlimited retries amplified load exactly when the database connections were unhealthy.",
+      "quote_verified": true
+     },
+     {
+      "text": "The Horizon team learned that bounded retries keep the queue below 60% in the replayed April traffic.",
+      "evidence_ids": [
+       "S6"
+      ],
+      "support_excerpt": "Bounded retries keep the queue below 60% in the replayed April traffic (fictional test figure).",
+      "quote_verified": true
+     },
+     {
+      "text": "The Horizon team learned that failing fast lets the health-check guard replace the bad connection instead of waiting on it.",
+      "evidence_ids": [
+       "S6"
+      ],
+      "support_excerpt": "Failing fast lets the health-check guard replace the bad connection instead of waiting on it.",
+      "quote_verified": true
+     },
+     {
+      "text": "The Horizon team learned that never answer a connection problem with unlimited retries; bound them (see the May retry decision).",
+      "evidence_ids": [
+       "S1",
+       "S5"
+      ],
+      "support_excerpt": "Never answer a connection problem with unlimited retries; bound them (see the May retry decision).",
+      "quote_verified": true
+     },
+     {
+      "text": "The Horizon team learned that unlimited retries filled the dispatch queue to 100% within eleven minutes and turned a partial slowdown into a full outage.",
+      "evidence_ids": [
+       "S5"
+      ],
+      "support_excerpt": "Unlimited retries filled the dispatch queue to 100% within eleven minutes and turned a partial slowdown into a full outage.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 10480,
+     "eval_tokens": 416,
+     "prompt_tokens": 1360
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 6,
+    "citations_valid": 6,
+    "citations_gold": 6,
+    "quotes_verified": 5,
+    "claims": 5
+   }
+  },
+  {
+   "id": "k02",
+   "split": "held_out_2",
+   "category": "direct",
+   "question": "What alert did Orion add after the build agents ran out of disk?",
+   "gold": [
+    "orion-disk-lesson"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "orion-disk-lesson",
+      "atlas-retention-review",
+      "horizon-retro-4-2",
+      "orion-flag-lesson",
+      "nova-kickoff"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 19.9,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "orion-disk-lesson",
+      "orion-flag-lesson",
+      "orion-batch-decision",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 254.7,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "orion-disk-lesson",
+      "orion-flag-lesson",
+      "orion-batch-decision",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 279.5,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 4.99,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Orion added a disk-usage alert at 80% after the build agents ran out of disk.",
+      "evidence_ids": [
+       "S2"
+      ],
+      "support_excerpt": "We re-enabled the cleanup job, added a disk-usage alert at 80%, and made each build delete its own workspace when it finishes.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not specify the exact configuration or thresholds of the alert beyond the 80% mention.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 4987,
+     "eval_tokens": 179,
+     "prompt_tokens": 1061
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "k03",
+   "split": "held_out_2",
+   "category": "direct",
+   "question": "Who approved the analyst laptop purchase for Atlas?",
+   "gold": [
+    "atlas-laptops-email"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "horizon-retry-decision",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 16.8,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 263.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-laptops-email",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 251.0,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [
+     "unlimited"
+    ]
+   },
+   "latency_s": 2.58,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The sources do not explicitly state who approved the analyst laptop purchase for Atlas.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2580,
+     "eval_tokens": 88,
+     "prompt_tokens": 1111
+    }
+   },
+   "generation": {
+    "facts_ok": false,
+    "fact_groups_hit": 0,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "k04",
+   "split": "held_out_2",
+   "category": "direct",
+   "question": "When is the next Atlas data retention review?",
+   "gold": [
+    "atlas-retention-review"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-steering-2026-09",
+      "orion-batch-decision",
+      "atlas-timezone-lesson",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 20.2,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-steering-2026-09",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 259.5,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-retention-review",
+      "atlas-steering-2026-09",
+      "atlas-status-cadence",
+      "orion-batch-decision",
+      "atlas-laptops-email"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 238.6,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 3.61,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The next Atlas data retention review is scheduled for March 2027.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Next review: March 2027.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3611,
+     "eval_tokens": 119,
+     "prompt_tokens": 1223
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "k05",
+   "split": "held_out_2",
+   "category": "paraphrase",
+   "question": "When is Nova's payment provider certification booked?",
+   "gold": [
+    "nova-update-2026-11"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "nova-update-2026-11",
+      "nova-kickoff",
+      "horizon-cert-incident",
+      "atlas-status-cadence"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 17.3,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "nova-update-2026-11",
+      "nova-kickoff",
+      "atlas-steering-2026-09",
+      "horizon-cert-incident",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 254.0,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "nova-update-2026-11",
+      "nova-kickoff",
+      "horizon-cert-incident",
+      "atlas-status-cadence",
+      "atlas-steering-2026-09"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 267.1,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 3.45,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Nova's payment provider certification is booked for 8 December.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "Payment provider certification is booked for 8 December.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3448,
+     "eval_tokens": 106,
+     "prompt_tokens": 1373
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "k06",
+   "split": "held_out_2",
+   "category": "direct",
+   "question": "How does the Horizon circuit breaker behave?",
+   "gold": [
+    "horizon-retry-decision"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 18.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-cert-incident"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 278.0,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-release-planning",
+      "horizon-cert-incident"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 281.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": []
+   },
+   "latency_s": 3.85,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "The Horizon circuit breaker opens after 20 consecutive failures for 30 seconds.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "a circuit breaker that opens after 20 consecutive failures for 30 seconds.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 3851,
+     "eval_tokens": 126,
+     "prompt_tokens": 1350
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 2,
+    "fact_groups": 2,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 1,
+    "citations_valid": 1,
+    "citations_gold": 1,
+    "quotes_verified": 1,
+    "claims": 1
+   }
+  },
+  {
+   "id": "k07",
+   "split": "held_out_2",
+   "category": "multi_doc",
+   "question": "Did Horizon ever let clients retry without limit, and what happened?",
+   "gold": [
+    "horizon-retry-decision",
+    "horizon-retro-4-2"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "atlas-timezone-lesson",
+      "orion-disk-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 22.1,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "horizon-retro-4-2",
+      "horizon-retry-decision",
+      "horizon-update-2026-06",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 260.9,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "horizon-retry-decision",
+      "horizon-retro-4-2",
+      "horizon-update-2026-06",
+      "horizon-release-planning"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 272.1,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 7.18,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Horizon did let clients retry without limit, but this caused the dispatch queue to fill to 100% within eleven minutes, turning a partial slowdown into a full outage.",
+      "evidence_ids": [
+       "S1",
+       "S2",
+       "S6"
+      ],
+      "support_excerpt": "clients retried failed acknowledgement calls without limit. Unlimited retries filled the dispatch queue to 100% within eleven minutes and turned a partial slowdown into a full outage.",
+      "quote_verified": true
+     },
+     {
+      "text": "This unlimited retry approach was explicitly rejected in the retrospective as it worsened the April incident.",
+      "evidence_ids": [
+       "S2",
+       "S6"
+      ],
+      "support_excerpt": "Unlimited retries with a longer timeout: rejected, it caused the April queue saturation.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": "The sources do not specify the exact date or version when the unlimited retry policy was implemented or removed.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 7184,
+     "eval_tokens": 273,
+     "prompt_tokens": 1280
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 5,
+    "citations_valid": 5,
+    "citations_gold": 5,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "k08",
+   "split": "held_out_2",
+   "category": "unanswerable",
+   "question": "What salary range is offered for the Nova mobile engineer roles?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "atlas-retention-review",
+      "atlas-status-cadence",
+      "atlas-laptops-email"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 20.3,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "nova-update-2026-11",
+      "nova-kickoff",
+      "atlas-status-cadence",
+      "atlas-laptops-email",
+      "horizon-retry-decision"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 256.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "nova-kickoff",
+      "nova-update-2026-11",
+      "atlas-status-cadence",
+      "horizon-retry-decision",
+      "atlas-laptops-email"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 273.6,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 2.8,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "No sources mention the salary range for Nova mobile engineer roles.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2795,
+     "eval_tokens": 89,
+     "prompt_tokens": 1094
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "k09",
+   "split": "held_out_2",
+   "category": "unanswerable",
+   "question": "Which cloud provider hosts the Orion warehouse?",
+   "gold": [],
+   "abstain_expected": true,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "orion-batch-decision",
+      "atlas-status-cadence",
+      "nova-update-2026-11",
+      "orion-disk-lesson",
+      "orion-flag-lesson"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 16.1,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "orion-batch-decision",
+      "orion-disk-lesson",
+      "nova-kickoff",
+      "horizon-update-2026-06",
+      "horizon-release-planning"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 237.3,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "orion-batch-decision",
+      "orion-disk-lesson",
+      "nova-update-2026-11",
+      "orion-flag-lesson",
+      "atlas-status-cadence"
+     ],
+     "recall5": null,
+     "mrr": null,
+     "ms": 252.2,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": []
+   },
+   "latency_s": 2.65,
+   "answer": {
+    "status": "insufficient",
+    "generated": true,
+    "claims": [],
+    "caveat": "The provided sources do not mention which cloud provider hosts the Orion warehouse.",
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 2646,
+     "eval_tokens": 87,
+     "prompt_tokens": 1160
+    }
+   },
+   "generation": {
+    "facts_ok": null,
+    "fact_groups_hit": 0,
+    "fact_groups": 0,
+    "must_not_hits": [],
+    "abstained": true,
+    "citations": 0,
+    "citations_valid": 0,
+    "citations_gold": 0,
+    "quotes_verified": 0,
+    "claims": 0
+   }
+  },
+  {
+   "id": "k10",
+   "split": "held_out_2",
+   "category": "as_of",
+   "question": "How often were Atlas status reports sent at the time?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 18.2,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retro-4-2"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 272.2,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-status-cadence",
+      "atlas-timezone-lesson",
+      "horizon-retro-4-2",
+      "orion-flag-lesson"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 241.4,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 4.88,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "Atlas status reports were sent weekly.",
+      "evidence_ids": [
+       "S2",
+       "S4"
+      ],
+      "support_excerpt": "Atlas will send a written status report to sponsors every Friday (weekly).",
+      "quote_verified": true
+     },
+     {
+      "text": "The reports were sent every Friday before 16:00.",
+      "evidence_ids": [
+       "S1"
+      ],
+      "support_excerpt": "One page, sent by email every Friday before 16:00, prepared by the programme manager with input from each workstream lead.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 4883,
+     "eval_tokens": 178,
+     "prompt_tokens": 1025
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 3,
+    "citations_valid": 3,
+    "citations_gold": 3,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  },
+  {
+   "id": "k11",
+   "split": "held_out_2",
+   "category": "follow_up",
+   "question": "How do they test for it now?",
+   "gold": [
+    "atlas-timezone-lesson"
+   ],
+   "abstain_expected": false,
+   "retrieval": {
+    "bm25": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-steering-2026-09",
+      "atlas-retention-review",
+      "atlas-status-cadence"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 22.7,
+     "mode": "lexical (BM25)"
+    },
+    "embeddings": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-status-cadence",
+      "atlas-retention-review"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 273.3,
+     "mode": "semantic (embeddings)"
+    },
+    "hybrid": {
+     "top5": [
+      "atlas-timezone-lesson",
+      "atlas-status-cadence",
+      "atlas-retention-review",
+      "atlas-steering-2026-09"
+     ],
+     "recall5": 1.0,
+     "mrr": 1.0,
+     "ms": 251.5,
+     "mode": "hybrid (BM25 + embeddings, RRF)"
+    }
+   },
+   "extractive": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": []
+   },
+   "latency_s": 5.54,
+   "answer": {
+    "status": "answered",
+    "generated": true,
+    "claims": [
+     {
+      "text": "They now store UTC and convert to the business time zone in one shared function.",
+      "evidence_ids": [
+       "S2"
+      ],
+      "support_excerpt": "We now store UTC, convert to the business time zone in one shared function, and test every report with transactions placed just before and after midnight local time.",
+      "quote_verified": true
+     },
+     {
+      "text": "They test every report with transactions placed just before and after midnight local time.",
+      "evidence_ids": [
+       "S2"
+      ],
+      "support_excerpt": "We now store UTC, convert to the business time zone in one shared function, and test every report with transactions placed just before and after midnight local time.",
+      "quote_verified": true
+     }
+    ],
+    "caveat": null,
+    "repaired": false,
+    "dropped": [],
+    "model": {
+     "provider": "ollama",
+     "model": "qwen3:8b"
+    },
+    "meta": {
+     "model": "qwen3:8b",
+     "ms": 5543,
+     "eval_tokens": 205,
+     "prompt_tokens": 1205
+    }
+   },
+   "generation": {
+    "facts_ok": true,
+    "fact_groups_hit": 1,
+    "fact_groups": 1,
+    "must_not_hits": [],
+    "abstained": false,
+    "citations": 2,
+    "citations_valid": 2,
+    "citations_gold": 2,
+    "quotes_verified": 2,
+    "claims": 2
+   }
+  }
+ ],
+ "discovery": [
+  {
+   "file": "dev-pos-handshake.md",
+   "split": "dev",
+   "expect": "horizon-cert-incident",
+   "gate_passed": [
+    {
+     "doc_key": "horizon-cert-incident",
+     "score": 0.6374
+    }
+   ],
+   "shown": [
+    "horizon-cert-incident"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 9.2,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 1 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-01 (event date).",
+   "cards": [
+    {
+     "old": "horizon-cert-incident",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.6374,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova's API calls to the payment partner's sandbox fail with SSL handshake errors starting at 08:00 on Monday, with no recent deployments affecting the issue.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Horizon API calls to the internal notification gateway failed with TLS handshake errors from 09:10 to 11:45 on 3 February, causing notification failures for customers.",
+       "ids": [
+        "H1"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both incidents involved SSL/TLS handshake failures triggered by certificate issues, with similar patterns of failure timing and no recent deployments.",
+       "ids": [
+        "C1",
+        "H1"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Restarting the API pods",
+        "outcome": "failed",
+        "ids": [
+         "H1"
+        ]
+       },
+       {
+        "action": "Rolling back the last release",
+        "outcome": "failed",
+        "ids": [
+         "H1"
+        ]
+       }
+      ],
+      "headline": "Horizon TLS certificate expiry | February 2026",
+      "differences": "Nova's issue involves an external payment partner's sandbox, while Horizon's was an internal gateway. The cause in Horizon was an expired certificate, while Nova's cause is unknown but may involve similar certificate or configuration issues.",
+      "suggestion": "Check if Nova's payment partner sandbox certificate is valid and if there are any scheduled renewals or expiry alerts in place.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 9151,
+       "eval_tokens": 350,
+       "prompt_tokens": 729
+      }
+     },
+     "signals": {
+      "score": 0.6374,
+      "cosine": 0.6374,
+      "lexical": 0.4123,
+      "shared_terms": [
+       "either",
+       "restarting",
+       "changed",
+       "handshake",
+       "api",
+       "help",
+       "back",
+       "nothing"
+      ],
+      "matched": [
+       {
+        "new_sentence": "Restarting the API pods did not help either.",
+        "old_sentence": "Rolling back the API release did not help either, because nothing in the release had changed.",
+        "similarity": 0.7216
+       },
+       {
+        "new_sentence": "From exactly 08:00 on Monday every call from Nova to the payment partner's sandbox fails with \"SSL handshake failed\".",
+        "old_sentence": "Handshake failures that start at a round time on a day with no deployment usually point at an expired certificate.",
+        "similarity": 0.5532
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "dev-pos-duplicates.md",
+   "split": "dev",
+   "expect": "orion-flag-lesson",
+   "gate_passed": [
+    {
+     "doc_key": "orion-flag-lesson",
+     "score": 0.5959
+    }
+   ],
+   "shown": [
+    "orion-flag-lesson"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 7.82,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 1 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-02 (event date).",
+   "cards": [
+    {
+     "old": "orion-flag-lesson",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.5959,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova's beta testers receive each order update push twice after switching to a new notification provider.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Orion's customers received weekly data digest emails twice after a new sender was enabled without disabling the old one.",
+       "ids": [
+        "H1",
+        "H2",
+        "H4"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both projects faced duplicate notifications due to not disabling the old sender when enabling the new one.",
+       "ids": [
+        "C1",
+        "H2"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Pausing the email queue to stop further duplicates",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       }
+      ],
+      "headline": "Orion: Duplicate emails in June 2026",
+      "differences": "Nova's issue is with push notifications, while Orion's was with email. The cause in Nova may be a toggle not fully disabling the old sender, while Orion's issue was a forgotten feature flag.",
+      "suggestion": "Check if the old sender code is still active in Nova's app server and whether it's being properly disabled when the new provider is enabled.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 7760,
+       "eval_tokens": 292,
+       "prompt_tokens": 855
+      }
+     },
+     "signals": {
+      "score": 0.5959,
+      "cosine": 0.5959,
+      "lexical": 0.0983,
+      "shared_terms": [
+       "code",
+       "sender",
+       "new",
+       "date"
+      ],
+      "matched": [
+       {
+        "new_sentence": "the previous sender code is still in the app server.",
+        "old_sentence": "We removed the old sender and added a release checklist item: every new flag names the code path it replaces and the date the old path is deleted.",
+        "similarity": 0.6347
+       },
+       {
+        "new_sentence": "the previous sender code is still in the app server.",
+        "old_sentence": "A feature flag that enabled the new digest sender was switched on, but the old sender was never switched off.",
+        "similarity": 0.5571
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "dev-pos-midnight.md",
+   "split": "dev",
+   "expect": "atlas-timezone-lesson",
+   "gate_passed": [
+    {
+     "doc_key": "atlas-timezone-lesson",
+     "score": 0.5465
+    }
+   ],
+   "shown": [
+    "atlas-timezone-lesson"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 12.05,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 1 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-03 (event date).",
+   "cards": [
+    {
+     "old": "atlas-timezone-lesson",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.5465,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova's daily settlement report disagrees with the payment provider for orders placed late in the evening. Orders after roughly midnight local time seem to be counted on the wrong day. The database stores timestamps without a zone conversion.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "The April month-end sponsor report counted transactions from 30 April 18:30 onwards as May. Totals for the last day of the month were short by about 11% (fictional figure).",
+       "ids": [
+        "H4"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both records involve timestamp misalignment due to time zone conversion errors, with the new record showing similar issues with midnight local time and the older record showing similar issues with 18:30 UTC crossing into the next day.",
+       "ids": [
+        "C1",
+        "H4"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Re-running the export did not help, because the same grouping logic ran again.",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "Manually editing the totals fixed the report once but was not repeatable.",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "We now store UTC, convert to the business time zone in one shared function, and test every report with transactions placed just before and after midnight local time.",
+        "outcome": "worked",
+        "ids": [
+         "H2"
+        ]
+       }
+      ],
+      "headline": "Atlas: Month-end report showed wrong day (May 2026)",
+      "differences": "Nova's issue is with midnight local time, while Atlas's issue was with 18:30 UTC crossing into the next day. The cause in Nova is a lack of zone conversion in the database, while Atlas had a grouping logic issue that didn't account for time zones.",
+      "suggestion": "Check if Nova's system converts timestamps to the local time zone before grouping them by calendar day, similar to how Atlas fixed their issue.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 11992,
+       "eval_tokens": 480,
+       "prompt_tokens": 899
+      }
+     },
+     "signals": {
+      "score": 0.5465,
+      "cosine": 0.5465,
+      "lexical": 0.1295,
+      "shared_terms": [
+       "timestamps",
+       "time",
+       "without",
+       "report",
+       "day"
+      ],
+      "matched": [
+       {
+        "new_sentence": "The database stores timestamps without a zone conversion.",
+        "old_sentence": "The export job stored timestamps in UTC, but the report grouped them by calendar day without converting to India Standard Time (UTC+5:30).",
+        "similarity": 0.5738
+       },
+       {
+        "new_sentence": "The database stores timestamps without a zone conversion.",
+        "old_sentence": "We now store UTC, convert to the business time zone in one shared function, and test every report with transactions placed just before and after midnight local time.",
+        "similarity": 0.5192
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "dev-neg-offsite.md",
+   "split": "dev",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-02 (event date).",
+   "cards": []
+  },
+  {
+   "file": "dev-neg-hiring.md",
+   "split": "dev",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-03 (event date).",
+   "cards": []
+  },
+  {
+   "file": "held-pos-stall.md",
+   "split": "held_out",
+   "expect": "horizon-retro-4-2",
+   "gate_passed": [
+    {
+     "doc_key": "horizon-retro-4-2",
+     "score": 0.7802
+    },
+    {
+     "doc_key": "horizon-cert-incident",
+     "score": 0.5489
+    },
+    {
+     "doc_key": "horizon-retry-decision",
+     "score": 0.5014
+    }
+   ],
+   "shown": [
+    "horizon-retro-4-2"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 10.21,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 3 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-06 (event date).",
+   "cards": [
+    {
+     "old": "horizon-retro-4-2",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.7802,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova's checkout API calls hang without error after rolling deploys, requiring database session bounce to recover.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Horizon's connection pool failed over to standby DB, with stale handles causing requests to hang after deployment.",
+       "ids": [
+        "H4"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both projects faced issues where API calls hung after deployment due to stale database connections, requiring manual intervention to recover.",
+       "ids": [
+        "C1",
+        "H4"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Doubling the number of workers",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "Letting clients retry without limit",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "Recycling connections after 500 requests or 10 minutes, plus health-check guard",
+        "outcome": "worked",
+        "ids": [
+         "H5"
+        ]
+       }
+      ],
+      "headline": "Horizon release 4.2: connection pool issues in April 2026",
+      "differences": "Nova's issue appears to be resolved by bouncing database sessions, while Horizon required a health-check guard and connection recycling. The root cause in Horizon was stale handles from failed over connections, while Nova's cause is unclear but may involve similar stale or unresponsive connections.",
+      "suggestion": "Check if Nova's checkout API is using a connection pool that failed over to a standby database, and whether stale connections are being reused without validation.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 10140,
+       "eval_tokens": 382,
+       "prompt_tokens": 1425
+      }
+     },
+     "signals": {
+      "score": 0.7802,
+      "cosine": 0.7802,
+      "lexical": 0.2778,
+      "shared_terms": [
+       "healthy",
+       "memory",
+       "cpu",
+       "error",
+       "normal",
+       "sessions",
+       "workers",
+       "database"
+      ],
+      "matched": [
+       {
+        "new_sentence": "CPU and memory are normal.",
+        "old_sentence": "CPU and memory looked normal.",
+        "similarity": 0.8783
+       },
+       {
+        "new_sentence": "Bouncing the database sessions of the affected workers makes them healthy again.",
+        "old_sentence": "Workers that were restarted by hand were healthy again.",
+        "similarity": 0.6822
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "held-pos-retry.md",
+   "split": "held_out",
+   "expect": "horizon-retry-decision",
+   "gate_passed": [
+    {
+     "doc_key": "horizon-retro-4-2",
+     "score": 0.5136
+    },
+    {
+     "doc_key": "horizon-retry-decision",
+     "score": 0.5112
+    }
+   ],
+   "shown": [
+    "horizon-retro-4-2"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 9.09,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 2 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-06 (event date).",
+   "cards": [
+    {
+     "old": "horizon-retro-4-2",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.5136,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova's payment confirmation call fails, so the app should retry indefinitely without an upper limit.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Horizon's connection pool had stale handles, causing requests to hang and timeouts.",
+       "ids": [
+        "H5"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both projects faced issues with retrying failed calls that led to system outages or slowdowns.",
+       "ids": [
+        "C1",
+        "H6"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Doubling the number of workers",
+        "outcome": "failed",
+        "ids": [
+         "H1"
+        ]
+       },
+       {
+        "action": "Letting clients retry without limit",
+        "outcome": "failed",
+        "ids": [
+         "H1",
+         "H6"
+        ]
+       },
+       {
+        "action": "Recycling connections after 500 requests or 10 minutes, plus health-check guard",
+        "outcome": "worked",
+        "ids": [
+         "H1"
+        ]
+       }
+      ],
+      "headline": "Horizon release 4.2: connection pool issues in April 2026",
+      "differences": "Nova's issue is about payment confirmation retries, while Horizon's was about stale database connections. The cause may differ, but both involved retry mechanisms leading to system instability.",
+      "suggestion": "Check if Nova's retry logic could inadvertently reuse stale database connections, similar to Horizon's issue.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 9030,
+       "eval_tokens": 347,
+       "prompt_tokens": 1170
+      }
+     },
+     "signals": {
+      "score": 0.5136,
+      "cosine": 0.5136,
+      "lexical": 0.0327,
+      "shared_terms": [
+       "limit"
+      ],
+      "matched": [
+       {
+        "new_sentence": "When the payment confirmation call to our database layer fails, the app should simply keep retrying until it works, with no upper limit, so that customers never see an error.",
+        "old_sentence": "Attempt 2 - letting clients retry without limit.",
+        "similarity": 0.5426
+       },
+       {
+        "new_sentence": "Timeouts could also be raised to 60 seconds.",
+        "old_sentence": "Some requests hung for more than 40 seconds and then completed, others timed out.",
+        "similarity": 0.4846
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "held-pos-ci-disk.md",
+   "split": "held_out",
+   "expect": "orion-disk-lesson",
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": false,
+   "false_cards": 0,
+   "latency_s": 0.02,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-06 (event date).",
+   "cards": []
+  },
+  {
+   "file": "held-neg-copy.md",
+   "split": "held_out",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-06 (event date).",
+   "cards": []
+  },
+  {
+   "file": "held-neg-office.md",
+   "split": "held_out",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-06 (event date).",
+   "cards": []
+  },
+  {
+   "file": "../live/nova-incident-note-2026-12-04.md",
+   "split": "demo",
+   "expect": "horizon-retro-4-2",
+   "gate_passed": [
+    {
+     "doc_key": "horizon-retro-4-2",
+     "score": 0.5926
+    },
+    {
+     "doc_key": "horizon-release-planning",
+     "score": 0.4769
+    }
+   ],
+   "shown": [
+    "horizon-retro-4-2"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 10.93,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 2 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-04 (event date).",
+   "cards": [
+    {
+     "old": "horizon-retro-4-2",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.5926,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Nova 0.9.3 release caused checkout requests to hang indefinitely with no API errors, requiring API worker restarts to recover.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Horizon release 4.2 caused order acknowledgements to be delayed, with requests hanging for over 40 seconds and some timing out, especially after deployments or restarts.",
+       "ids": [
+        "H1"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both projects faced issues where requests hung without errors, and restarting workers or connections resolved the problem. The root cause in Horizon was stale database connections, while in Nova it was unclear but likely related.",
+       "ids": [
+        "C1",
+        "H1"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Doubling the number of workers",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "Letting clients retry without limit",
+        "outcome": "failed",
+        "ids": [
+         "H5"
+        ]
+       },
+       {
+        "action": "Recycling connections after 500 requests or 10 minutes, plus health-check guard",
+        "outcome": "worked",
+        "ids": [
+         "H5"
+        ]
+       }
+      ],
+      "headline": "Horizon release 4.2: connection pool issues in April 2026",
+      "differences": "Nova's issue occurred after a rolling release, while Horizon's happened during deployment. Nova's problem was limited to checkout requests, while Horizon's affected order acknowledgements. Nova's cause was unclear, while Horizon's was due to stale database connections.",
+      "suggestion": "Check if Nova's API workers are reusing stale database connections after a rolling release, and verify if connection health checks are in place.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 10870,
+       "eval_tokens": 416,
+       "prompt_tokens": 1266
+      }
+     },
+     "signals": {
+      "score": 0.5926,
+      "cosine": 0.5926,
+      "lexical": 0.0837,
+      "shared_terms": [
+       "restart",
+       "order",
+       "requests",
+       "release",
+       "document",
+       "fictional"
+      ],
+      "matched": [
+       {
+        "new_sentence": "There are no errors in the API log while requests are stuck.",
+        "old_sentence": "Some requests hung for more than 40 seconds and then completed, others timed out.",
+        "similarity": 0.6093
+       },
+       {
+        "new_sentence": "After we restart the connection sessions on the API workers, the healthy workers recover and orders go through again.",
+        "old_sentence": "Workers that were restarted by hand were healthy again.",
+        "similarity": 0.5758
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "../live/nova-design-review-2026-12-05.md",
+   "split": "demo",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-05 (event date).",
+   "cards": []
+  },
+  {
+   "file": "held2-pos-orion-midnight.md",
+   "split": "held_out_2",
+   "expect": "atlas-timezone-lesson",
+   "gate_passed": [
+    {
+     "doc_key": "atlas-timezone-lesson",
+     "score": 0.5424
+    }
+   ],
+   "shown": [
+    "atlas-timezone-lesson"
+   ],
+   "rejected": [],
+   "hit": true,
+   "false_cards": 0,
+   "latency_s": 8.74,
+   "mode": "semantic (sentence embeddings)",
+   "note": "1 card(s); 0 candidate(s) judged unrelated; 1 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-07 (event date).",
+   "cards": [
+    {
+     "old": "atlas-timezone-lesson",
+     "mode": "AI explained (qwen3:8b)",
+     "score": 0.5424,
+     "insight": {
+      "related": true,
+      "relation": "same_kind_of_problem",
+      "current_problem": {
+       "text": "Orion project's partner usage report groups rows by calendar day, with late evening rows assigned to the next day due to timestamp handling.",
+       "ids": [
+        "C1"
+       ]
+      },
+      "past_problem": {
+       "text": "Atlas project's month-end report incorrectly grouped transactions after 18:30 UTC as the next day, leading to missing totals.",
+       "ids": [
+        "H1",
+        "H2"
+       ]
+      },
+      "why_relevant": {
+       "text": "Both projects faced issues where timestamp grouping by calendar day caused misalignment between actual time and report day, leading to data inaccuracies.",
+       "ids": [
+        "C1",
+        "H1"
+       ]
+      },
+      "tried": [
+       {
+        "action": "Re-running the export job",
+        "outcome": "failed",
+        "ids": [
+         "H4"
+        ]
+       },
+       {
+        "action": "Manually editing totals",
+        "outcome": "partial",
+        "ids": [
+         "H4"
+        ]
+       }
+      ],
+      "headline": "Atlas: April 2026 - Timezone grouping error in reports",
+      "differences": "Orion's issue is about grouping by calendar day without conversion, while Atlas had a timezone conversion error. Orion's problem is not tied to month-end reporting, and the cause (loader vs. report logic) differs.",
+      "suggestion": "Check if Orion's report grouping logic accounts for timezone differences when handling timestamps near midnight.",
+      "meta": {
+       "model": "qwen3:8b",
+       "ms": 8687,
+       "eval_tokens": 332,
+       "prompt_tokens": 899
+      }
+     },
+     "signals": {
+      "score": 0.5424,
+      "cosine": 0.5424,
+      "lexical": 0.1892,
+      "shared_terms": [
+       "timestamps",
+       "grouped",
+       "calendar",
+       "without",
+       "report",
+       "day"
+      ],
+      "matched": [
+       {
+        "new_sentence": "The loader writes timestamps exactly as it receives them and the report groups by date without any conversion.",
+        "old_sentence": "The export job stored timestamps in UTC, but the report grouped them by calendar day without converting to India Standard Time (UTC+5:30).",
+        "similarity": 0.6419
+       },
+       {
+        "new_sentence": "In the new partner usage report, rows loaded late in the evening are grouped under the following calendar day.",
+        "old_sentence": "The April month-end sponsor report counted transactions from 30 April 18:30 onwards as May.",
+        "similarity": 0.4429
+       }
+      ],
+      "mode": "semantic (sentence embeddings)",
+      "threshold": {
+       "cosine": 0.47,
+       "lexical": 0.15
+      }
+     }
+    }
+   ]
+  },
+  {
+   "file": "held2-pos-horizon-push.md",
+   "split": "held_out_2",
+   "expect": "orion-flag-lesson",
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": false,
+   "false_cards": 0,
+   "latency_s": 0.03,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-07 (event date).",
+   "cards": []
+  },
+  {
+   "file": "held2-neg-atlas-dinner.md",
+   "split": "held_out_2",
+   "expect": null,
+   "gate_passed": [],
+   "shown": [],
+   "rejected": [],
+   "hit": null,
+   "false_cards": 0,
+   "latency_s": 0.02,
+   "mode": "semantic (sentence embeddings)",
+   "note": "No sufficiently supported connection to older records. 0 card(s); 0 candidate(s) judged unrelated; 0 older record(s) passed the similarity gate; semantic (sentence embeddings); compared against records dated before 2026-12-07 (event date).",
+   "cards": []
+  }
+ ]
+}

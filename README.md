@@ -14,7 +14,7 @@ searchable memory that:
    first), what worked, why it is relevant, what may differ, and what to check. When the evidence is weak it stays
    silent, and shows what it suppressed.
 
-Built for TRIVORA 2026 (Project Echo). All sample data is synthetic (Northstar Engineering, a fictional company).
+Built for TRIVORA 2026 (Project Echo). **Cloud demo:** https://echo-memory-a0md.onrender.com (search-only mode, synthetic data re-seeded on each start; first request after idle takes about a minute). All sample data is synthetic (Northstar Engineering, a fictional company).
 Pre-existing components and AI-tool use are disclosed in [DISCLOSURE.md](DISCLOSURE.md).
 
 ## Run it locally (about 5 minutes)

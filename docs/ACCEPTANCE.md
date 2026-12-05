@@ -26,7 +26,7 @@ Status: **PASS** = implemented and checked with the evidence named; **PARTIAL** 
 | 5.1 | Explain AI models and techniques | `docs/AI.md` | — | PASS | |
 | 5.1 | Evaluate AI outputs | `scripts/eval.py`, frozen labels, BM25 vs embeddings vs hybrid, generated vs extractive, discovery positives/negatives, pre-registered baseline + fresh held-out set | `docs/RESULTS.md`, `results/run*/` | PASS | Automatic string checks; small n; no human user study |
 | 5.1 | Responsible handling | Local-first, scoped evidence only, metadata-only logs, synthetic data, roles, CSRF, rate limit, upload limits | `docs/AI.md`, `docs/ARCHITECTURE.md`, `tests/test_api.py` | PASS | One shared workspace; no per-document ACL |
-| 5.2 | Deploy a functional component to the cloud | Dockerfile + `render.yaml` (Render free) | `docs/CLOUD.md` smoke test | PARTIAL until deployed | Ephemeral storage; no AI in cloud |
+| 5.2 | Deploy a functional component to the cloud | Dockerfile + `render.yaml` on Render free: https://echo-memory-a0md.onrender.com | `docs/CLOUD.md` smoke test (public checks) | PASS (signed-in flow: owner check pending) | Ephemeral storage; no AI in cloud; cold start after idle |
 | 5.2 | Architecture, reliability, scalability, cost | `docs/ARCHITECTURE.md`, `docs/CLOUD.md` | — | PASS | |
 | 5.3 | Justify technology | `docs/ARCHITECTURE.md`, `docs/AI.md` | — | PASS | |
 | 6 | Prototype, cloud, architecture, AI explanation, reproducible demo, source | This repository; `docs/DEMO.md`; `samples/` | — | PASS (cloud: see 5.2) | |

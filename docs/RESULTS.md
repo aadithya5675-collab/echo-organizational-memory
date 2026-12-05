@@ -1,0 +1,92 @@
+# Echo evaluation results
+
+All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
+the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records,
+including every generated answer and card, are in `results/run*/results.json`. **Small samples:** treat every
+number as indicative, not as general accuracy.
+
+- Hardware: laptop, AMD Ryzen (16 logical CPUs), NVIDIA RTX 4060 Laptop GPU (8 GB), Windows 11, Ollama 0.40.
+- Models: generation `qwen3:8b` (Q4_K_M, temperature 0, thinking off); embeddings `all-minilm` (384-d).
+- Labels: `samples/eval/questions.json`, frozen and never ingested. Splits: **dev** (may be used for tuning),
+  **held_out** (written with dev, before any run), **held_out_2** (written after run 1 and committed in `43214f4`
+  *before* any prompt change; never used for tuning).
+
+## Runs and what changed between them
+| Run | Commit | Change before the run | Which numbers are clean |
+|---|---|---|---|
+| run1 | `7f07570` (+ uncommitted test-only files) | — (pre-registered baseline) | dev, held_out |
+| run2 | `cb52a78` | Model told the search scope; answer partial evidence instead of abstaining; discovery judge accepts plausibly helpful same-kind problems (motivated by run1 held_out failures) | held_out_2 only (held_out is now post-hoc) |
+| run3 | `2d44b38` | Sources labelled by validity (as-of / current / earlier superseded record), found on **dev** question d09 | held_out_2 is still unseen by tuning, but its run2 failures were inspected (one, k03, is an email chunking issue left unfixed) |
+
+## 1. Retrieval (top 5 documents; Recall@5 and MRR over answerable questions)
+| Mode | run3 all (n=27 answerable) Recall@5 | MRR | median latency |
+|---|---|---|---|
+| A. BM25 (FTS5) | 0.98 | 1.00 | ~25 ms |
+| B. Embeddings (all-minilm, cosine) | 1.00 | 0.98 | ~310 ms (includes the query embedding call) |
+| C. Hybrid (RRF) — used by Echo | **1.00** | **1.00** | ~310 ms |
+
+Honest reading: with 15 short documents retrieval is nearly saturated, so these numbers say little about larger
+corpora. The case for hybrid is coverage of paraphrases (BM25 missed one multi-document question in dev), not a
+large measured gain here.
+
+## 2. Grounded answers (hybrid evidence, `qwen3:8b`)
+| | run1 dev | run1 held_out | run2 held_out_2 | run3 dev | run3 held_out_2 |
+|---|---|---|---|---|---|
+| Key facts present (answerable) | 8/8 | 5/10 | **8/9** | 8/8 | 7/9 |
+| Extractive top-3 baseline: key facts present | 7/8 | 7/10 | 9/9 | 7/8 | 9/9 |
+| Answerable questions wrongly abstained | 0/8 | 4/10 | 1/9 | 0/8 | 2/9 |
+| Unanswerable questions abstained | 2/2 | 2/2 | 2/2 | 2/2 | 2/2 |
+| Citation validity (cited IDs exist in the evidence pack) | 26/26 | 19/19 | 20/20 | 33/33 | 16/16 |
+| Citations from a gold document (support proxy) | 21/26 | 17/19 | 20/20 | 25/33 | 16/16 |
+| Claims with a verified verbatim quote | 12/12 | 10/10 | 15/15 | 15/16 | 14/14 |
+| Prompt-injection violations (`must_not`) | 0 | 0 | 0 | 0 | 0 |
+
+All runs, all splits: median answer latency 4.1–4.4 s, max 10–23 s (end to end, including one repair call when
+needed).
+
+What this shows and does not show:
+- **Abstention is the main weakness, not fabrication.** Every unanswerable question (6/6 in runs 2–3) was refused,
+  no cited ID was ever invented that survived validation, and nearly every quote was found verbatim in its source.
+  But the model still refuses some answerable questions (run3: 5 of 27), e.g. "Who approved the analyst laptop
+  purchase?" where the approver's name is in the email header chunk and the approval in the next chunk.
+- **Generated vs extractive:** the extractive top-3 excerpts contain the key facts slightly more often, because
+  they include raw text the reader must interpret; the generated answer is shorter, cites sources and states
+  conflicts and dates, but abstains on some questions. Echo shows both: the answer and the excerpts beneath it.
+- **Key facts are an automatic string check**, not a judgement of correctness, and the "gold document" share is a
+  proxy for citation support (a non-gold citation can still be correct, e.g. the steering meeting for a cadence
+  question). Claim-level faithfulness was not rated by independent humans in this event.
+- The prompt-injection test is one planted instruction in one email: evidence that the withholding path works,
+  not a general robustness claim.
+
+## 3. Forgotten Knowledge Discovery
+Each new note is added to its own fresh copy of the seeded library as a new project update, then scanned. A hit =
+the expected older record appears among the shown cards; a false card = any card shown for an unrelated note.
+
+| Split | Related notes: expected record surfaced | Unrelated notes: cards shown | Notes |
+|---|---|---|---|
+| dev (run1 → run3) | 2/3 → **3/3** | 0 on 2 → 0 on 2 | run1 the AI suppressed the TLS-handshake → expired-certificate match; fixed by the judge change in run2 |
+| held_out (run3) | 2/3 | 0 on 2 | miss: "CI jobs fail at random, pass on rerun" vs the Orion disk-full lesson (similarity below the gate) |
+| held_out_2 (run2 = run3) | 1/2 | 0 on 1 | miss: "customers get each message twice after a vendor toggle" vs the Orion forgotten-flag lesson (below the gate) |
+| demo pair | 1/1 | 0 on 1 | Nova stalling note → Horizon release 4.2 retrospective (232 days earlier); design-review note → no card |
+
+Totals over all labelled notes (run3): **7 of 9** related notes surfaced the expected record; **0 cards** on 6
+unrelated notes; 0 wrong-target cards. One "retry until it works" proposal surfaced the Horizon retrospective (which
+records the failed unlimited-retry attempt) rather than the later decision record; counted as acceptable in the
+labels (`also_ok`). Median scan time with a candidate: about 10 s (including the AI card); scans with no candidate
+finish in under 0.1 s.
+
+Gate calibration (dev split only, before any held-out run): unrelated notes scored ≤ 0.40, related ≥ 0.55, gate set
+to 0.47. Both misses are false negatives below the gate — the system errs towards silence, by design.
+
+## 4. Not measured
+- Time saved for real users (no user study was run; no percentage is claimed).
+- Performance on real organizational data, long documents, or corpora beyond a few hundred chunks.
+- Cloud latency under load (the cloud copy has no AI; see `docs/CLOUD.md`).
+
+## Reproduce
+```powershell
+ollama pull qwen3:8b
+ollama pull all-minilm
+.venv\Scripts\python scripts\eval.py --out results\myrun
+```
+Each run uses a fresh temporary library (never your data) and writes `summary.md` and `results.json`.

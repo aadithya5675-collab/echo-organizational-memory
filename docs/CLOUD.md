@@ -1,7 +1,8 @@
 # Echo in the cloud
 
-**Status:** deployment configuration is ready (`Dockerfile`, `render.yaml`); the deployed URL and its smoke-test
-evidence are recorded below once the service is live. Nothing here is claimed before it has been checked.
+**Status:** live at **https://echo-memory-a0md.onrender.com** (Render free web service `echo-memory`, region Oregon,
+created from `render.yaml` on 2026-12-05). The earlier Sentinel service (`ade-sentinel`) was deleted the same day at
+the owner's request.
 
 ## What runs where
 | Component | Local (laptop) | Cloud (Render free web service) |
@@ -42,5 +43,17 @@ an ANN index (pgvector / sqlite-vec) past ~20k chunks; per-workspace access cont
 4. Smoke test: `/health` shows the commit; sign in; upload a note; ask a question; open a source; paste a new
    activity and see a card or "no sufficiently supported connection".
 
-## Smoke-test evidence
-(Filled in after deployment with the URL, date, commit, cold-start time and what was and was not tested.)
+## Smoke-test evidence (2026-12-05, 13:31–13:40 IST)
+| Check | Result |
+|---|---|
+| First deploy of commit `deb2836` | Live 2026-12-05 13:31 IST (Render events) |
+| `GET /health` (warm) | 200 in 0.55–0.66 s; `{"status":"ok","service":"echo","version":"deb2836ee6b6","index":"ready","documents":15}` — the synthetic library was seeded at start |
+| `GET /api/status` without a token | 401 |
+| `GET /` | 200, the Echo UI |
+| Unknown path (`/docs`) | 404 (no API docs or legacy routes exposed) |
+| Security headers | CSP with `frame-ancestors 'none'`, `nosniff`, `X-Frame-Options: DENY`, `Cache-Control: no-store` |
+| Old Sentinel URL | `https://ade-sentinel.onrender.com` → 404 after deletion |
+
+Not yet tested by us in the cloud: the signed-in flow (upload, ask, discovery card, source click) — it needs the
+Render-generated passwords, which the owner holds; cold start after idle spin-down. Both are listed for the owner's
+pre-demo check in `docs/DEMO.md`.
