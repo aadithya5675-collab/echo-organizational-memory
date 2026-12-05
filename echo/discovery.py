@@ -34,7 +34,7 @@ GRAPH_RESCUE = os.environ.get("ECHO_DISCOVERY_GRAPH_RESCUE", "0") == "1"
 GRAPH_TOP = 3
 # Compiled-memory recall: older records whose compiled memory (problem narratives + synonym terms) ranks in the top
 # MEM_TOP for the new record may pass with a lower similarity floor; the AI judge still decides and may say not_related.
-MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "1") == "1"
+MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "0") == "1"  # off by default: held-out added false cards (adapt/results/03)
 MEM_TOP = int(os.environ.get("ECHO_DISCOVERY_MEMORY_TOP", "2"))
 COS_MEM = float(os.environ.get("ECHO_DISCOVERY_COSINE_MEMORY", "0.40"))
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card

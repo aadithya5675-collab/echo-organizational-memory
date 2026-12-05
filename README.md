@@ -43,6 +43,16 @@ ask for.
 
 <img src="docs/screens/knowledge-graph.jpg" alt="Knowledge graph view: entities extracted from the library, coloured by project" width="720">
 
+## ECHO Adapt (Adaption Labs)
+ECHO runs its reasoning on **Adaption hosted inference** (`qwen3.8-27b`, chosen on the dev split against
+`gemma-4-31b-it` and `deepseek-v4-flash`), **compiles every document version into structured memory** (exact facts and
+decision narratives, each tied to a verified excerpt), and uses **Adaption Adaptive Data** to adapt the curated examples
+that teach its discovery judge. A Learning Lab shows the run (dataset, run id, quotes, vetted rows, Adaption's quality
+scores), the policies with provenance, the measured comparison, and a reviewer-correction queue whose approved items
+feed the next adaptation. Measured on a frozen held-out set, the Adaption-adapted examples cut false recommendations
+by 3 versus the original examples (12→9, 11→8), but examples of either kind still produced more false cards than none,
+so ECHO keeps the safer baseline active and says so. Details: [docs/ADAPT.md](docs/ADAPT.md).
+
 ## 4. Architecture
 ```
 upload / paste ─► extract (pages, paragraphs) ─► chunk ─► SQLite: versions + chunks + FTS5
@@ -94,7 +104,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | `samples/` | Synthetic Northstar corpus (`docs/`, `manifest.json`), live demo notes (`live/`), frozen evaluation labels (`eval/`) |
 | `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF) |
 | `tests/` | 197 tests with fake models, no network |
-| `docs/` | [Release status](docs/RELEASE.md) · [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
+| `docs/` | [Release status](docs/RELEASE.md) · [ECHO Adapt](docs/ADAPT.md) · [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
 | `Dockerfile`, `render.yaml` | Cloud deployment (Render free web service) |
 
 ## 9. Running it yourself

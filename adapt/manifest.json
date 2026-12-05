@@ -63,6 +63,24 @@
         "scored_rows": null,
         "error_message": null
       }
+    },
+    {
+      "at": "2026-12-05T12:16:07+00:00",
+      "event": "evaluated",
+      "platform_quality": {
+        "status": "succeeded",
+        "score_before": 10.0,
+        "score_after": 6.6,
+        "improvement_percent": -34.0
+      },
+      "custom_eval": {
+        "status": "succeeded",
+        "score_before": 0.0,
+        "score_after": 3.23,
+        "improvement_percent": null,
+        "scored_rows": 98,
+        "error_message": null
+      }
     }
   ],
   "dataset_id": "a066b618-3773-43b9-a5ad-e92dccd49335",
@@ -99,11 +117,11 @@
   },
   "custom_eval_id": "449e09ff-eedc-4647-9cf0-f925747d3e2f",
   "custom_eval": {
-    "status": "running",
-    "score_before": null,
-    "score_after": null,
+    "status": "succeeded",
+    "score_before": 0.0,
+    "score_after": 3.23,
     "improvement_percent": null,
-    "scored_rows": null,
+    "scored_rows": 98,
     "error_message": null
   }
 }
