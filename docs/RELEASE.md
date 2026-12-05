@@ -26,4 +26,5 @@ knowledge-graph and fact layers are local-only and their extraction is noisy.
 | Held-out comparison (25 notes, run once) | adapted examples cut false cards vs seed examples (12→9, 11→8); examples of either kind worse than none → default stays no policy, memory recall off (`docs/ADAPT.md`) |
 | Learning Lab | policies with provenance, activate/rollback (admin), run manifest, measured results, reviewer queue with approved-only export |
 | Cloud | deploys with `ECHO_LLM_PROVIDER=adaption`; needs `ADAPTION_API_KEY` set in the Render dashboard, otherwise labelled search-only |
+| Actual spend | 3 credits in total (account 1,250 → 1,247 as reported by the owner): the 2-credit adaptation job plus all hosted inference for model selection, dev and held-out runs |
 | Not done | AutoScientist (no training quote, ~44 vetted rows vs ~20k-row examples, local serving unverified); native stack memory (not needed) |
