@@ -23,6 +23,21 @@ default. The embedding model refuses input longer than its context (`truncate: f
 4. Follow-ups: a short or pronoun-led question borrows the previous question's words for retrieval. Fresh sources
    are retrieved every turn; earlier answers are context only, never evidence.
 
+## Knowledge graph (LightRAG) and fact memory (Graphiti)
+- **LightRAG** (MIT) uses the generative model to extract entities and relations from Echo's own chunks and stores
+  them as a graph. For a question (or a new note) it ranks chunks through matching entities and relations. Those
+  chunk ids join BM25 and embeddings in the rank fusion, so graph-found evidence still goes through the same citation
+  checks; the entities and relations used are shown next to the answer. Discovery uses it as a second signal: an
+  older record the graph ranks in its top 3 may pass with a slightly lower sentence score (0.42 instead of 0.47),
+  and the AI judge still decides.
+- **Graphiti** (Apache-2.0) turns each version into an episode dated by its event date and extracts facts with
+  validity times; when a later record contradicts an earlier fact, the earlier one is marked invalidated (e.g.
+  "Atlas sends a weekly report", valid 2026-07-09, invalidated when the fortnightly cadence was agreed). The UI shows
+  these as AI-extracted with links to their sources; possible conflicts between different documents are labelled
+  "needs review", never as confirmed contradictions.
+- Both call `qwen3:8b` with thinking turned off (`think: false` / `reasoning_effort: "none"`); with thinking on,
+  extraction took 2–10 minutes per document. Both are off in the cloud copy.
+
 ## Grounded answers
 The model gets the excerpts labelled S1..S8 with project, title, kind, event date, version status and location,
 and must return:

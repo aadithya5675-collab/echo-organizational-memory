@@ -1,85 +1,141 @@
+<div align="center">
+
 # ECHO — Organizational Memory
 
 **Remember the decision. Recover the context. Rediscover the lesson.**
 
-Echo turns scattered project records (meeting notes, reports, decisions, incident lessons, emails, updates) into a
-searchable memory that:
+TRIVORA 2026 · Project Echo · AI-powered organizational memory
 
-1. **Answers** natural-language questions across documents with verifiable citations, follow-ups and an honest
-   "not in the library" when the answer is not there.
-2. **Remembers** decisions as dated, immutable versions: v2 supersedes v1 but v1 stays queryable, "as of" questions
-   use the version valid on that date, and Echo shows what changed between versions with citations.
-3. **Discovers** without being asked: when a new update is added, Echo looks for *earlier* records from *other*
-   projects that faced the same problem, and writes a cited experience card — what was tried (failed attempts
-   first), what worked, why it is relevant, what may differ, and what to check. When the evidence is weak it stays
-   silent, and shows what it suppressed.
+[![Live demo](https://img.shields.io/badge/live%20demo-echo--memory.onrender.com-6d28d9)](https://echo-memory-a0md.onrender.com)
+![Python](https://img.shields.io/badge/Python-3.12-3776AB?logo=python&logoColor=white)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.163-009688?logo=fastapi&logoColor=white)
+![React](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![Tailwind](https://img.shields.io/badge/Tailwind-4-06B6D4?logo=tailwindcss&logoColor=white)
+![Ollama](https://img.shields.io/badge/Ollama-qwen3%3A8b%20%2B%20all--minilm-000000)
+![LightRAG](https://img.shields.io/badge/LightRAG-knowledge%20graph-orange)
+![Graphiti](https://img.shields.io/badge/Graphiti-temporal%20facts-blue)
 
-Built for TRIVORA 2026 (Project Echo). **Cloud demo:** https://echo-memory-a0md.onrender.com (search-only mode, synthetic data re-seeded on each start; first request after idle takes about a minute). All sample data is synthetic (Northstar Engineering, a fictional company).
+</div>
 
-## Run it locally (about 5 minutes)
-Needs Python 3.12, Node.js 20+ and, for the AI, [Ollama](https://ollama.com).
+## 1. The problem
+Teams forget what other teams already learned. The lesson from last spring's outage sits in a PDF retrospective in
+another project's folder; the reason a decision was made lives in a meeting note nobody can find; and when the
+decision later changes, nobody can say what was true when. Search finds documents only if you already know what to
+ask for.
 
+## 2. What Echo does
+| | |
+|---|---|
+| **Ask** | Natural-language questions across meeting notes, reports, decisions, lessons and emails. Answers are lists of claims, each citing the exact page/paragraph and a verbatim quote that the server checks against the source. Follow-ups keep the conversation's context. If the library does not say, Echo says so. |
+| **Remember** | Every upload is an immutable, dated version. v2 supersedes v1 but v1 stays queryable; "as of" questions use the version valid on that date; Echo shows what changed between versions, with citations on both sides. A temporal fact memory (Graphiti) records when each extracted fact became true and when a later record invalidated it. |
+| **Discover** | Nobody has to ask. When new activity is added, Echo looks for **earlier** records from **other** projects that faced the same problem — by sentence similarity and through a knowledge graph of shared entities (LightRAG) — and writes an *experience card*: what was tried (failed attempts first), what worked, why it is relevant, what may differ, and a check to run. Weak evidence means silence, and the suppressed candidates stay visible. |
+
+## 3. How a discovery happens
+1. A Nova engineer pastes today's incident note: *requests wait indefinitely after a release until connection sessions are restarted*.
+2. Echo indexes it (searchable immediately), embeds its sentences and queries the knowledge graph with it.
+3. It finds the **Horizon release 4.2 retrospective** from April — another project, 232 days earlier — that described the same symptom.
+4. The local model reads both, must cite them, and may answer "not related" (which suppresses the card).
+5. The card appears on the Discover feed: *more workers made it worse, unlimited retries caused an outage, recycling connections with a health check fixed it; check whether Nova's workers reuse stale connections after failover.*
+
+## 4. Architecture
+```
+upload / paste ─► extract (pages, paragraphs) ─► chunk ─► SQLite: versions + chunks + FTS5
+                                                     │
+                     background ─────────────────────┼──► all-minilm embeddings (chunks + sentences)
+                                                     ├──► discovery: sentence match + graph signal ─► qwen3 card (validated)
+                     slow queue ─────────────────────┼──► LightRAG knowledge graph (entities, relations)
+                                                     └──► Graphiti temporal facts (valid / invalidated)
+
+question ─► scope (current / as-of / history) ─► BM25 + embeddings + graph ─► RRF ─► S1..S8 evidence
+          ─► qwen3 JSON claims ─► check IDs and quotes ─► answer with clickable sources (or "not in the library")
+```
+- One FastAPI process, one SQLite file, a React UI on the same origin; models run locally through Ollama.
+- The scope filter runs before ranking; the model sees only scoped excerpts, never tools, URLs or the database.
+- Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/AI.md](docs/AI.md)
+
+## 5. Results
+Measured on the synthetic corpus with `scripts/eval.py` (small samples — indicative, not general accuracy).
+Full tables, the pre-registered baseline and what changed between runs: [docs/RESULTS.md](docs/RESULTS.md).
+
+| What | Result |
+|---|---|
+| Unanswerable questions refused | 6 / 6 |
+| Answerable questions with the key facts (held-out set written before tuning) | 8 / 9 and 7 / 9 (two runs) |
+| Cited IDs that exist in the evidence; quotes found verbatim in the source | 100 %; 44 / 45 |
+| Prompt-injection line obeyed | 0 times |
+| Discovery: related notes that surfaced the right older record | 7 / 9 |
+| Discovery: cards shown for unrelated notes | 0 on 6 |
+
+## 6. What makes it different
+- **Proactive, cross-project and cited**: cards come from ordinary documents, not from identical error strings, and every sentence of a card must cite the new note and the old record.
+- **Allowed to stay silent**: a calibrated gate plus an explicit "not related" verdict; suppressed candidates are shown, not hidden.
+- **Memory with time**: versions, as-of answers, validity windows and invalidated facts instead of one flat index.
+- **Verifiable**: every claim opens the original page and paragraph; nothing the model writes is shown without passing the server's checks.
+
+## 7. Limitations and honest notes
+- The evaluation is small and synthetic; there was no user study, so no time-saved figure is claimed.
+- The model still refuses some answerable questions (5 of 27 in the last full run) — it errs towards "not in the library".
+- Two related notes were missed by discovery (below the similarity gate); the knowledge-graph signal is meant to rescue such cases and is measured separately in RESULTS.
+- Fact extraction (Graphiti) with a local 8B model is noisy; facts are labelled as AI-extracted and link to their source.
+- The cloud copy runs without the models (512 MB free instance) and its storage is ephemeral: it re-seeds the synthetic library at every start.
+
+## 8. Repository map
+| Path | What |
+|---|---|
+| `echo/` | Backend: `ingest.py` (extraction, chunking), `store.py` (versions, SQLite, FTS5), `retrieval.py` (BM25 + embeddings + RRF), `ai.py` (grounded answers), `discovery.py` (experience cards), `graph.py` (LightRAG), `facts.py` (Graphiti), `api.py` (REST + auth) |
+| `frontend/` | React UI: Discover, Ask, Library, Memory timeline, Knowledge graph, Fact memory |
+| `samples/` | Synthetic Northstar corpus (`docs/`, `manifest.json`), live demo notes (`live/`), frozen evaluation labels (`eval/`) |
+| `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF) |
+| `tests/` | 188 tests with fake models, no network |
+| `docs/` | [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
+| `Dockerfile`, `render.yaml` | Cloud deployment (Render free web service) |
+
+## 9. Running it yourself
+Needs Python 3.12, Node.js 20+ and [Ollama](https://ollama.com).
+
+**Windows (PowerShell)**
 ```powershell
-# Windows (PowerShell)
 python -m venv .venv
-.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -m pip install -r requirements-ai.txt
 npm --prefix frontend ci
 npm --prefix frontend run build
 ollama pull qwen3:8b
 ollama pull all-minilm
 .venv\Scripts\python -m echo.api
 ```
+**macOS / Linux**
 ```bash
-# macOS / Linux
-python3 -m venv .venv && .venv/bin/python -m pip install -r requirements.txt
+python3 -m venv .venv && .venv/bin/python -m pip install -r requirements-ai.txt
 npm --prefix frontend ci && npm --prefix frontend run build
 ollama pull qwen3:8b && ollama pull all-minilm
 .venv/bin/python -m echo.api
 ```
-Open http://127.0.0.1:8000 and sign in as `demo`; the password is in `data/echo/demo-login.txt` (or set
-`ECHO_DEMO_PASSWORD`). The synthetic library is seeded automatically on first start (`python -m echo.api seed`
-does it explicitly; it is idempotent). Data lives in `data/echo/` (SQLite) and survives restarts.
+Open http://127.0.0.1:8000 and sign in as `demo` (password in `data/echo/demo-login.txt`, or set `ECHO_DEMO_PASSWORD`).
+The synthetic library is seeded on first start; the knowledge graph and fact memory build in the background
+(about 1–2 minutes per document on an RTX 4060 laptop). `requirements.txt` alone gives the lighter version without
+those two layers; without Ollama, Echo falls back to keyword search and labelled excerpts. Settings: [.env.example](.env.example).
 
-Without Ollama Echo still works: search is keyword-only (BM25), answers become source excerpts labelled
-"search only", and discovery cards show the matched excerpts without generated text. Settings:
-[.env.example](.env.example).
+**Try discovery:** Discover → *New activity* → paste [`samples/live/nova-incident-note-2026-12-04.md`](samples/live/nova-incident-note-2026-12-04.md)
+(project `Nova`, kind `update`, date `2026-12-04`). Then paste [`nova-design-review-2026-12-05.md`](samples/live/nova-design-review-2026-12-05.md): no card.
 
-## Try the headline feature
-1. **Discover** → *New activity*: paste [samples/live/nova-incident-note-2026-12-04.md](samples/live/nova-incident-note-2026-12-04.md)
-   as project `Nova`, kind `update`, date `2026-12-04`.
-2. Within ~10–30 s a card appears: the Horizon release 4.2 retrospective from April (232 days earlier, another
-   project), with the failed attempts (more workers, unlimited retries), the fix that worked, what may differ, and a
-   check to run. Every label opens the original excerpt.
-3. Paste [samples/live/nova-design-review-2026-12-05.md](samples/live/nova-design-review-2026-12-05.md): no card
-   ("No sufficiently supported connection").
-
-Full walkthrough: [docs/DEMO.md](docs/DEMO.md).
-
-## Docs
-[Architecture](docs/ARCHITECTURE.md) · [AI and responsible use](docs/AI.md) · [Evaluation results](docs/RESULTS.md)
-[Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md)
-
-
-## Tests and evaluation
+**Tests and evaluation**
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt
-.venv\Scripts\python -m pytest -q          # 173 tests, fake models, no network (~20 s)
-.venv\Scripts\python scripts\eval.py       # real retrieval + local models on the frozen labels (~6 min on an RTX 4060 laptop)
+.venv\Scripts\python -m pytest -q
+.venv\Scripts\python scripts\eval.py --graph
 ```
 
-## Stack
-FastAPI, SQLite (FTS5, WAL), NumPy, pypdfium2, React 19 + TypeScript + Tailwind CSS v4 (Vite), Ollama with
-`qwen3:8b` and `all-minilm`. No vector or graph database, no paid API, no training.
+## 10. Roadmap
+- Durable cloud storage (Postgres) and a GPU inference endpoint so the cloud copy can run the full AI layers.
+- Connectors for mail, chat and ticket systems; OCR for scanned PDFs.
+- Per-team access control on documents and on everything derived from them.
+- A small user study: time to answer real questions with and without Echo.
 
 ## Credits
-- Libraries: FastAPI, Uvicorn, Pydantic, httpx, NumPy, pypdfium2 (PDFium), SQLite FTS5, React, Vite, TypeScript,
-  Tailwind CSS; pytest and reportlab for development.
-- Models (local, via Ollama): `qwen3:8b` (Qwen, Apache-2.0) and `all-minilm` (sentence-transformers, Apache-2.0).
-- Reused from the author's earlier project ADE: login/token handling (`echo/auth.py`), request-log and rate-limit
-  helpers (`echo/ops.py`) and the frontend build configuration.
-- Ideas (no code) from Groundhog CI, Zep/Graphiti's temporal model and the "Context Graphs for Proactive Enterprise
-  Agents" preprint; RAG (Lewis et al., 2020) and Reciprocal Rank Fusion (Cormack et al., 2009).
-- Sample data is synthetic (Northstar Engineering is fictional).
+- Open-source: [LightRAG](https://github.com/HKUDS/LightRAG) (MIT) for the knowledge graph, [Graphiti](https://github.com/getzep/graphiti) (Apache-2.0) with [relate-db](https://github.com/relatedb/relate) (Apache-2.0) for temporal facts, FastAPI, Uvicorn, Pydantic, httpx, NumPy, pypdfium2 (PDFium), SQLite FTS5, React, Vite, TypeScript, Tailwind CSS; pytest and reportlab for development.
+- Models (local, via Ollama): `qwen3:8b` (Qwen, Apache-2.0), `all-minilm` (sentence-transformers, Apache-2.0).
+- Reused from the author's earlier project ADE: login/token handling, request-log and rate-limit helpers, the frontend build configuration.
+- Ideas from Groundhog CI, the "Context Graphs for Proactive Enterprise Agents" preprint, RAG (Lewis et al., 2020) and Reciprocal Rank Fusion (Cormack et al., 2009).
+- Sample data is synthetic; Northstar Engineering is fictional.
 
-## License
-MIT. Sample documents are synthetic and may be reused freely.
+<div align="center"><sub>MIT License</sub></div>

@@ -1,8 +1,10 @@
 # Echo architecture
 
-Echo is one Python process (FastAPI + a single background worker) and one SQLite file, with a React UI served from
-the same origin. The AI runs locally through Ollama: one embedding model and one generative model. Nothing else is
-required: no vector database, no graph database, no message broker, no paid API.
+Echo is one Python process (FastAPI + two background workers) and one SQLite file, with a React UI served from the
+same origin. The AI runs locally through Ollama: one embedding model and one generative model. Two optional layers
+add structure on top, both embedded in the same process with file storage: a **knowledge graph** built with
+LightRAG (NetworkX + file vector store) and a **temporal fact memory** built with Graphiti on the embedded relate-db
+graph store. No database server, message broker or paid API is needed.
 
 ```mermaid
 flowchart TD
@@ -34,6 +36,8 @@ flowchart TD
 | `echo/retrieval.py` | FTS5 BM25 with sanitised queries, Ollama embeddings (`truncate: false`, vectors L2-normalised), exhaustive cosine over the scoped set, RRF fusion, per-version diversity |
 | `echo/ai.py` | Grounded answers (schema, validation, repair, abstention, extractive fallback), follow-up query construction, version comparison |
 | `echo/discovery.py` | Forgotten Knowledge Discovery: candidate generation, calibrated gate, experience cards, suppression, dedup |
+| `echo/graph.py` | LightRAG adapter: indexes Echo's own chunks (so graph hits map back to citable chunks), entity/relation graph for the UI, graph ranking for Ask and discovery; deletes follow the source document |
+| `echo/facts.py` | Graphiti adapter: each version is an episode dated by its event date; extracted facts carry valid/invalid times; "what changed" lists invalidated facts and possible conflicts; every fact links back to its source versions |
 | `echo/api.py` | REST API, auth middleware, CSRF header, rate limit, security headers, background worker, seed, static UI |
 | `echo/auth.py`, `echo/ops.py` | scrypt users + HMAC tokens, request logs (metadata only), rate limiter (adapted from the owner's earlier ADE project) |
 | `frontend/` | React 19 + TypeScript + Tailwind: Discover, Ask, Library, Memory timeline |
@@ -62,7 +66,8 @@ flowchart TD
 ## Reliability
 - Writes are one SQLite transaction (WAL, foreign keys, busy timeout); a failed upload leaves nothing behind.
 - Lexical search works the moment a document is committed; embeddings and discovery run after, on one worker, and
-  are resumed at startup if the process stopped. Their status is visible per version (`pending/done/failed/off`).
+  are resumed at startup if the process stopped. Knowledge-graph and fact extraction (minutes per document with a
+  local model) run on a second, slow worker, so a new upload's discovery card never waits for them. Their status is visible per version (`pending/done/failed/off`).
 - If the embedding model is down, retrieval falls back to BM25 and says so. If the generative model is down or its
   output fails validation twice, Echo shows the retrieved excerpts and says the AI answer is unavailable: it never
   shows unvalidated text.
