@@ -29,6 +29,8 @@ LEX_T = float(os.environ.get("ECHO_DISCOVERY_LEXICAL", "0.15"))
 # Knowledge-graph rescue: a record the LightRAG graph ranks in its top GRAPH_TOP for the new text may pass with a lower
 # sentence score (COS_GRAPH) — the graph links records through shared entities that sentence similarity can miss.
 COS_GRAPH = float(os.environ.get("ECHO_DISCOVERY_COSINE_GRAPH", "0.42"))
+# Off by default: on the held-out notes the rescue added one wrong-target card and recovered no miss (docs/RESULTS.md).
+GRAPH_RESCUE = os.environ.get("ECHO_DISCOVERY_GRAPH_RESCUE", "0") == "1"
 GRAPH_TOP = 3
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
 
@@ -137,7 +139,7 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
         for ov, js in per.items():
             js = sorted(js, key=lambda j: -best_val[j])[:2]
             score = float(np.mean([best_val[j] for j in js]))
-            via_graph = graph_rank.get(ov, 99) <= GRAPH_TOP
+            via_graph = GRAPH_RESCUE and graph_rank.get(ov, 99) <= GRAPH_TOP
             if score < COS_T and not (via_graph and score >= COS_GRAPH):
                 continue
             j0 = js[0]

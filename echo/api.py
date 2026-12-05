@@ -83,6 +83,8 @@ _SLOW = ThreadPoolExecutor(max_workers=1, thread_name_prefix="echo-graph")
 
 
 def _layers(vid: str):
+    if not (graph().enabled or facts().enabled):
+        return
     try:
         st = store()
         if graph().enabled:
@@ -428,7 +430,7 @@ class Ask(BaseModel):
     project: str | None = Field(None, max_length=40)
     as_of: str | None = None
     include_history: bool | None = None  # None = decide from the question wording
-    use_graph: bool = True
+    use_graph: bool = False  # add graph-ranked chunks to the fusion (measured: no gain on our set, see docs/RESULTS.md)
 
 
 def _scope(body: Ask) -> tuple[dict, str]:
@@ -457,8 +459,8 @@ def ask(body: Ask):
     history = [t.model_dump() for t in body.history]
     versions, scope = _scope(body)
     q = echo_ai.retrieval_query(body.question, history)
-    kg = graph().query(store(), q, versions) if graph().enabled and body.use_graph else None
-    res = search(store(), q, versions, graph=[c["chunk_id"] for c in kg["chunks"]] if kg else None)
+    kg = graph().query(store(), q, versions) if graph().enabled else None  # context shown with the answer
+    res = search(store(), q, versions, graph=[c["chunk_id"] for c in kg["chunks"]] if kg and body.use_graph else None)
     t1 = time.perf_counter()
     out = echo_ai.answer(body.question, history, res["hits"], scope=scope)
     if kg:

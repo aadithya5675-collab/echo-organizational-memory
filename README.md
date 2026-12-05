@@ -28,11 +28,11 @@ ask for.
 |---|---|
 | **Ask** | Natural-language questions across meeting notes, reports, decisions, lessons and emails. Answers are lists of claims, each citing the exact page/paragraph and a verbatim quote that the server checks against the source. Follow-ups keep the conversation's context. If the library does not say, Echo says so. |
 | **Remember** | Every upload is an immutable, dated version. v2 supersedes v1 but v1 stays queryable; "as of" questions use the version valid on that date; Echo shows what changed between versions, with citations on both sides. A temporal fact memory (Graphiti) records when each extracted fact became true and when a later record invalidated it. |
-| **Discover** | Nobody has to ask. When new activity is added, Echo looks for **earlier** records from **other** projects that faced the same problem — by sentence similarity and through a knowledge graph of shared entities (LightRAG) — and writes an *experience card*: what was tried (failed attempts first), what worked, why it is relevant, what may differ, and a check to run. Weak evidence means silence, and the suppressed candidates stay visible. |
+| **Discover** | Nobody has to ask. When new activity is added, Echo looks for **earlier** records from **other** projects that faced the same problem — by sentence similarity, with the knowledge graph's view of shared entities shown alongside — and writes an *experience card*: what was tried (failed attempts first), what worked, why it is relevant, what may differ, and a check to run. Weak evidence means silence, and the suppressed candidates stay visible. |
 
 ## 3. How a discovery happens
 1. A Nova engineer pastes today's incident note: *requests wait indefinitely after a release until connection sessions are restarted*.
-2. Echo indexes it (searchable immediately), embeds its sentences and queries the knowledge graph with it.
+2. Echo indexes it (searchable immediately), embeds its sentences and compares them with every earlier record of other projects.
 3. It finds the **Horizon release 4.2 retrospective** from April — another project, 232 days earlier — that described the same symptom.
 4. The local model reads both, must cite them, and may answer "not related" (which suppresses the card).
 5. The card appears on the Discover feed: *more workers made it worse, unlimited retries caused an outage, recycling connections with a health check fixed it; check whether Nova's workers reuse stale connections after failover.*
@@ -42,11 +42,11 @@ ask for.
 upload / paste ─► extract (pages, paragraphs) ─► chunk ─► SQLite: versions + chunks + FTS5
                                                      │
                      background ─────────────────────┼──► all-minilm embeddings (chunks + sentences)
-                                                     ├──► discovery: sentence match + graph signal ─► qwen3 card (validated)
+                                                     ├──► discovery: sentence match (+ graph rank) ─► qwen3 card (validated)
                      slow queue ─────────────────────┼──► LightRAG knowledge graph (entities, relations)
                                                      └──► Graphiti temporal facts (valid / invalidated)
 
-question ─► scope (current / as-of / history) ─► BM25 + embeddings + graph ─► RRF ─► S1..S8 evidence
+question ─► scope (current / as-of / history) ─► BM25 + embeddings ─► RRF ─► S1..S8 evidence (+ graph context)
           ─► qwen3 JSON claims ─► check IDs and quotes ─► answer with clickable sources (or "not in the library")
 ```
 - One FastAPI process, one SQLite file, a React UI on the same origin; models run locally through Ollama.
@@ -65,6 +65,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | Prompt-injection line obeyed | 0 times |
 | Discovery: related notes that surfaced the right older record | 7 / 9 |
 | Discovery: cards shown for unrelated notes | 0 on 6 |
+| Knowledge graph as an extra ranking signal | measured, no gain on this corpus → opt-in (graph kept for exploration and answer context) |
 
 ## 6. What makes it different
 - **Proactive, cross-project and cited**: cards come from ordinary documents, not from identical error strings, and every sentence of a card must cite the new note and the old record.
@@ -75,7 +76,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 ## 7. Limitations and honest notes
 - The evaluation is small and synthetic; there was no user study, so no time-saved figure is claimed.
 - The model still refuses some answerable questions (5 of 27 in the last full run) — it errs towards "not in the library".
-- Two related notes were missed by discovery (below the similarity gate); the knowledge-graph signal is meant to rescue such cases and is measured separately in RESULTS.
+- Two related notes were missed by discovery (below the similarity gate). Using the knowledge graph to rescue them was tried and measured: it recovered neither and produced one wrong card, so it is off by default.
 - Fact extraction (Graphiti) with a local 8B model is noisy; facts are labelled as AI-extracted and link to their source.
 - The cloud copy runs without the models (512 MB free instance) and its storage is ephemeral: it re-seeds the synthetic library at every start.
 

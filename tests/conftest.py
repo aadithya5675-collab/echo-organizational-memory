@@ -100,7 +100,9 @@ def index(st, vid, embed):
 
 
 def wait_pool():
-    api._POOL.submit(lambda: None).result(timeout=60)
+    """Drain both background pools (fast, then slow, then fast again for anything the slow work queued)."""
+    for pool in (api._POOL, api._SLOW, api._POOL):
+        pool.submit(lambda: None).result(timeout=60)
 
 
 @pytest.fixture

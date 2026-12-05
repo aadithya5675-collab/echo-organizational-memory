@@ -25,11 +25,10 @@ default. The embedding model refuses input longer than its context (`truncate: f
 
 ## Knowledge graph (LightRAG) and fact memory (Graphiti)
 - **LightRAG** (MIT) uses the generative model to extract entities and relations from Echo's own chunks and stores
-  them as a graph. For a question (or a new note) it ranks chunks through matching entities and relations. Those
-  chunk ids join BM25 and embeddings in the rank fusion, so graph-found evidence still goes through the same citation
-  checks; the entities and relations used are shown next to the answer. Discovery uses it as a second signal: an
-  older record the graph ranks in its top 3 may pass with a slightly lower sentence score (0.42 instead of 0.47),
-  and the AI judge still decides.
+  them as a graph: the Knowledge graph view, and the entity/relation context shown next to every answer. It can also
+  rank chunks for a question (as a third list in the fusion) and rescue discovery candidates just below the gate;
+  both were measured (docs/RESULTS.md, run4), did not help on this corpus, and are therefore opt-in. Graph-found
+  chunks are Echo's own chunks, so anything the graph contributes still passes the same citation checks.
 - **Graphiti** (Apache-2.0) turns each version into an episode dated by its event date and extracts facts with
   validity times; when a later record contradicts an earlier fact, the earlier one is marked invalidated (e.g.
   "Atlas sends a weekly report", valid 2026-07-09, invalidated when the fortnightly cadence was agreed). The UI shows

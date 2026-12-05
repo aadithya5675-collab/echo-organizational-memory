@@ -154,7 +154,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
   const [busy, setBusy] = useState(false)
   const [project, setProject] = useState('')
   const [asOf, setAsOf] = useState('')
-  const [useGraph, setUseGraph] = useState(true)
+  const [useGraph, setUseGraph] = useState(false)
   const [hist, setHist] = useState<'auto' | 'on' | 'off'>('auto')
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -231,7 +231,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
               onChange={(e) => setUseGraph(e.target.checked)}
               className="h-4 w-4 accent-indigo-700"
             />
-            Use knowledge graph
+            Also rank with knowledge graph (experimental)
           </label>
         )}
       </div>

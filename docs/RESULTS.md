@@ -78,7 +78,31 @@ finish in under 0.1 s.
 Gate calibration (dev split only, before any held-out run): unrelated notes scored ≤ 0.40, related ≥ 0.55, gate set
 to 0.47. Both misses are false negatives below the gate — the system errs towards silence, by design.
 
-## 4. Not measured
+## 4. Knowledge graph (LightRAG) — run4, commit `0f94ecc`
+The seeded library was indexed once into a LightRAG graph (16 versions in about 12 minutes; 170 entities, 178
+relations) and reused for every question and discovery note. Two uses were measured against run3 (no graph):
+
+| Retrieval over all answerable questions (n=27) | Recall@5 | MRR | median latency |
+|---|---|---|---|
+| Hybrid (BM25 + embeddings), Echo's default | **1.00** | **1.00** | ~460 ms |
+| Graph only (LightRAG chunks) | 0.93 | 0.79 | ~1.6 s |
+| Hybrid + graph (three-list RRF) | 0.98 | 0.97 | ~980 ms |
+
+Generated answers with hybrid+graph evidence: held_out 6/10 key facts (run3 7/10), held_out_2 7/9 (run3 7/9),
+dev 7/8 (run3 8/8); citation validity 66/66, no injection violations.
+
+Discovery with the graph rescue (a candidate the graph ranks in its top 3 may pass at 0.42 instead of 0.47; threshold
+set before any held-out run): dev unchanged at 3/3 with 0 false cards; on held_out the rescue recovered **no** miss
+and turned the CI-flakiness note into a **wrong-target card** (a Horizon update instead of the Orion disk lesson);
+on the unrelated design-review note it let a candidate through that the AI judge then suppressed.
+
+**Decision (informed by held-out data, so recorded here):** on this corpus the graph does not improve ranking or
+discovery, so both uses are **off by default** (`use_graph` in Ask, `ECHO_DISCOVERY_GRAPH_RESCUE`). The graph is kept
+for what it does well: an explorable entity/relation map of the library, entity context shown next to answers, and
+the graph rank shown on discovery cards as extra explanation. With defaults, Echo's answers and discovery behave as
+in run3.
+
+## 5. Not measured
 - Time saved for real users (no user study was run; no percentage is claimed).
 - Performance on real organizational data, long documents, or corpora beyond a few hundred chunks.
 - Cloud latency under load (the cloud copy has no AI; see `docs/ARCHITECTURE.md` (Cloud deployment)).
