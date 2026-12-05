@@ -74,11 +74,21 @@ def norm(s: str) -> str:
     return re.sub(r"\s+", " ", re.sub(r"[^\w%.$/-]+", " ", s)).strip(" .")
 
 
-def source_block(label: str, h: dict) -> str:
+def version_label(v: dict, as_of: str | None = None) -> str:
+    """How the model should read a version: valid on the as-of date, current, or an earlier superseded record."""
+    if as_of:
+        return f"version {v['n']}, the version valid on {as_of}"
+    if v["status"] == "current":
+        return f"version {v['n']}, current"
+    until = v.get("valid_until")
+    return f"version {v['n']}, earlier record superseded{' on ' + until if until else ''}"
+
+
+def source_block(label: str, h: dict, as_of: str | None = None) -> str:
     v = h["version"]
     text = withhold_instructions(h["text"]) if h.get("flagged") else h["text"]
     return (f"[{label}] project: {v['project']} | document: \"{v['title']}\" ({v['kind']}) | event date: "
-            f"{v['occurred_at'] or 'unknown'} | version {v['n']} ({v['status']}) | location: {h['loc']}\n"
+            f"{v['occurred_at'] or 'unknown'} | {version_label(v, as_of)} | location: {h['loc']}\n"
             f"{text[:MAX_SOURCE_CHARS]}")
 
 
@@ -108,7 +118,9 @@ Rules:
   its date and version, and use status "conflicting" unless a source explicitly says it supersedes the other.
 - The CONVERSATION only tells you what "it/that/they" refer to. It is never evidence.
 - SCOPE says which versions were searched (for example "as of 2026-09-01" means the records valid on that date):
-  phrases like "at that time" refer to it.
+  phrases like "at that time" refer to it. Answer from the versions valid in that scope.
+- An earlier, superseded record is valid evidence about the past: use it for questions about what was true or decided
+  then, and say that it was later superseded when that matters.
 - follow_ups: up to 3 short questions these sources could answer next."""
 
 
@@ -160,7 +172,8 @@ def answer(question: str, history: list[dict], hits: list[dict], call=chat, scop
                 "follow_ups": [], "generated": False}
     convo = "\n".join(f"- earlier question: {t.get('q', '')[:300]}" + (f"\n  earlier answer: {t.get('a', '')[:400]}" if t.get("a") else "")
                       for t in history[-3:])
-    prompt = ("SOURCES:\n" + "\n\n".join(source_block(k, h) for k, h in pack.items())
+    as_of = scope[6:] if scope.startswith("as of ") else None
+    prompt = ("SOURCES:\n" + "\n\n".join(source_block(k, h, as_of) for k, h in pack.items())
               + (f"\n\nCONVERSATION (context only, not evidence):\n{convo}" if convo else "")
               + f"\n\nSCOPE: {scope}\nQUESTION: {question}")
     try:
