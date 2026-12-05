@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import { api, clearSession, errorMessage, getSession, setUnauthorizedHandler, type Session, type Status } from './echoApi.ts'
 import Ask from './Ask.tsx'
+import Facts from './Facts.tsx'
+import Graph from './Graph.tsx'
 import Home from './Home.tsx'
 import Library from './Library.tsx'
 import Login, { Mark } from './Login.tsx'
@@ -13,6 +15,8 @@ const PAGES = [
   ['ask', 'Ask Echo'],
   ['library', 'Library'],
   ['timeline', 'Memory timeline'],
+  ['graph', 'Knowledge graph'],
+  ['facts', 'Fact memory'],
 ] as const
 type Page = (typeof PAGES)[number][0]
 
@@ -38,6 +42,8 @@ function StatusPill({ status, admin, onChanged }: { status: Status | undefined; 
         {status.embedded}/{status.chunks} passages embedded
       </Chip>
       <Chip>{status.retrieval_mode}</Chip>
+      <Chip>{status.graph?.enabled ? `graph: ${status.graph.nodes} nodes · ${status.graph.edges} edges` : 'graph off'}</Chip>
+      <Chip>{status.facts?.enabled ? `${status.facts.facts} facts` : 'facts off'}</Chip>
       <Chip className={status.generation.model ? '' : '!bg-amber-100 !text-amber-900'}>{ai}</Chip>
       {admin && status.embedded < status.chunks && status.pending.embeddings === 0 && (
         <button type="button" className={`${btn} !px-2 !py-0.5 !text-xs`} onClick={retry}>
@@ -101,6 +107,8 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
           <Ask status={status} onOpen={setExcerpt} />
         </div>
         {page === 'library' && <Library status={status} admin={admin} onOpen={setExcerpt} onChanged={reload} />}
+        {page === 'graph' && <Graph status={status} onOpen={setExcerpt} />}
+        {page === 'facts' && <Facts status={status} onOpen={setExcerpt} />}
         {page === 'timeline' && <Timeline status={status} onOpen={setExcerpt} />}
       </main>
       {excerpt && <SourceDrawer excerpt={excerpt} onClose={() => setExcerpt(null)} />}

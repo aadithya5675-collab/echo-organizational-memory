@@ -78,6 +78,32 @@ export function AnswerView({
           ))}
         </div>
       )}
+      {res.graph && (res.graph.entities.length > 0 || res.graph.relations.length > 0) && (
+        <details className="text-sm">
+          <summary className="cursor-pointer font-medium">Knowledge graph context</summary>
+          <div className="mt-2 space-y-2">
+            <ul className="space-y-1">
+              {res.graph.entities.map((e) => (
+                <li key={e.name}>
+                  <span className="font-semibold">{e.name}</span>
+                  {e.type && <Chip className="ml-2">{e.type}</Chip>}
+                  {e.description && <span className={muted}> — {e.description}</span>}
+                </li>
+              ))}
+            </ul>
+            {res.graph.relations.length > 0 && (
+              <ul className="space-y-1">
+                {res.graph.relations.map((r, i) => (
+                  <li key={i}>
+                    {r.source} → {r.target}
+                    {r.description && <span className={muted}> — {r.description}</span>}
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        </details>
+      )}
       {res.sources.length > 0 && (
         <details open={searchOnly} className="text-sm">
           <summary className="cursor-pointer font-medium">Retrieved sources ({res.sources.length})</summary>
@@ -128,6 +154,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
   const [busy, setBusy] = useState(false)
   const [project, setProject] = useState('')
   const [asOf, setAsOf] = useState('')
+  const [useGraph, setUseGraph] = useState(true)
   const [hist, setHist] = useState<'auto' | 'on' | 'off'>('auto')
   const end = useRef<HTMLDivElement>(null)
   useEffect(() => {
@@ -151,6 +178,7 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
         project: project || undefined,
         as_of: asOf || undefined,
         include_history: hist === 'auto' ? undefined : hist === 'on',
+        use_graph: useGraph,
       })
       setTurns((t) => t.map((x, i) => (i === t.length - 1 ? { ...x, res } : x)))
     } catch (e) {
@@ -195,6 +223,17 @@ export default function Ask({ status, onOpen }: { status: Status | undefined; on
             <option value="off">Off (current only)</option>
           </select>
         </Field>
+        {status?.graph?.enabled && (
+          <label className="flex items-center gap-2 text-sm sm:col-span-3">
+            <input
+              type="checkbox"
+              checked={useGraph}
+              onChange={(e) => setUseGraph(e.target.checked)}
+              className="h-4 w-4 accent-indigo-700"
+            />
+            Use knowledge graph
+          </label>
+        )}
       </div>
 
       <div className="space-y-4" aria-live="polite" aria-busy={busy}>

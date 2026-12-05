@@ -216,6 +216,18 @@ export function DiscoveryCard({
           </Chip>
         )}
       </div>
+      {card.signals.graph_rescued ? (
+        <p className="mt-2 rounded-md border border-violet-300 bg-violet-50 px-3 py-2 text-sm text-violet-900 dark:border-violet-800 dark:bg-violet-950 dark:text-violet-100">
+          <span className="font-semibold">Found via knowledge graph</span>
+          {card.signals.graph_entities?.length ? ` · shared entities: ${card.signals.graph_entities.join(', ')}` : ''}
+          {thr?.cosine_with_graph !== undefined &&
+            ` · score ${card.score.toFixed(2)} ≥ graph threshold ${thr.cosine_with_graph.toFixed(2)}`}
+        </p>
+      ) : (
+        card.signals.graph_rank != null && (
+          <p className={`mt-2 text-xs ${muted}`}>also ranked #{card.signals.graph_rank} by the knowledge graph</p>
+        )
+      )}
       {ins && <Explained ins={ins} c={card} onOpen={onOpen} />}
       <Evidence c={card} onOpen={onOpen} />
       <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs dark:border-slate-800 ${muted}`}>

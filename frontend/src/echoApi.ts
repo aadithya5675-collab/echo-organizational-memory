@@ -91,7 +91,45 @@ export interface Status {
   pending: { embeddings: number; discovery: number }
   kinds: string[]
   limits: { file_mb: number; files_per_upload: number }
+  graph?: { enabled: boolean; model?: string; reason?: string; indexed_versions: number; nodes: number; edges: number; last_error: string | null }
+  facts?: { enabled: boolean; model?: string; reason?: string; episodes: number; facts: number; invalidated: number; last_error: string | null }
 }
+
+export interface GraphNode {
+  id: string
+  type: string | null
+  description: string | null
+  degree: number
+  projects: string[]
+  versions: string[]
+}
+export interface GraphEdge {
+  source: string
+  target: string
+  description: string | null
+  weight: number
+  versions: string[]
+}
+export interface GraphData {
+  enabled: boolean
+  reason?: string | null
+  nodes: GraphNode[]
+  edges: GraphEdge[]
+}
+export interface Fact {
+  id: string
+  fact: string
+  valid_at: string | null
+  invalid_at: string | null
+  expired_at: string | null
+  subject: string
+  object: string
+  source_versions: string[]
+  status: 'valid' | 'invalidated'
+}
+export type FactChange =
+  | { kind: 'invalidated'; old: Fact; new: Fact | null }
+  | { kind: 'possible conflict — needs review'; facts: Fact[] }
 
 export interface VersionInfo {
   id: string
@@ -172,7 +210,10 @@ export interface Discovery {
   score: number
   signals: {
     score: number
-    threshold?: { cosine: number; lexical: number }
+    threshold?: { cosine: number; lexical: number; cosine_with_graph?: number }
+    graph_rank?: number | null
+    graph_rescued?: boolean
+    graph_entities?: string[]
     cosine: number | null
     lexical: number | null
     shared_terms: string[]
@@ -228,6 +269,7 @@ export interface AskResponse {
   follow_ups: string[]
   sources: AskSource[]
   generation: { provider: string; model: string | null }
+  graph?: { entities: { name: string; type: string | null; description: string | null }[]; relations: { source: string; target: string; description: string | null }[] }
   retrieval: { mode: string; query: string; scope: string }
   ms: { retrieval: number; total: number }
 }
@@ -237,6 +279,7 @@ export interface AskBody {
   project?: string
   as_of?: string
   include_history?: boolean
+  use_graph?: boolean
 }
 
 export interface TimelineItem {
@@ -307,5 +350,9 @@ export const api = {
     req<{ ok: boolean }>(`/discoveries/${id}/feedback`, { method: 'POST', json: { value } }),
   rescan: (vid: string) => req<{ ok: boolean }>(`/versions/${vid}/rescan`, { method: 'POST', json: {} }),
   retryEmbeddings: () => req<{ queued: number }>('/embeddings/retry', { method: 'POST', json: {} }),
+  graph: (project?: string, limit = 150) => req<GraphData>(`/graph${qs({ project, limit: String(limit) })}`),
+  facts: (q?: string, project?: string) =>
+    req<{ enabled: boolean; reason?: string | null; facts: Fact[] }>(`/facts${qs({ q, project })}`),
+  factChanges: () => req<{ enabled: boolean; reason?: string | null; changes: FactChange[] }>('/facts/changes'),
   timeline: (project?: string) => req<TimelineEntry[]>(`/timeline${qs({ project })}`),
 }
