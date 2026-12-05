@@ -20,12 +20,16 @@ import httpx
 from .ingest import withhold_instructions
 from .ops import json_obj
 
-PROVIDER = os.environ.get("ECHO_LLM_PROVIDER", "ollama").lower()
-MODEL = os.environ.get("ECHO_LLM_MODEL", "qwen3:8b")
+PROVIDER = os.environ.get("ECHO_LLM_PROVIDER", "ollama").lower()  # ollama | adaption | off
+MODEL = os.environ.get("ECHO_LLM_MODEL", "gemma-4-31b-it" if PROVIDER == "adaption" else "qwen3:8b")
 OLLAMA = os.environ.get("ECHO_OLLAMA_URL", "http://127.0.0.1:11434").rstrip("/")
+ADAPTION_URL = os.environ.get("ECHO_ADAPTION_URL", "https://api.prod.adaptionlabs.ai/api/v1").rstrip("/")
+ADAPTION_REASONING = os.environ.get("ECHO_ADAPTION_REASONING")  # e.g. "none"; levels vary by model, unset = model default
 TIMEOUT = float(os.environ.get("ECHO_LLM_TIMEOUT", "90"))
 _SLOTS = threading.Semaphore(int(os.environ.get("ECHO_LLM_CONCURRENCY", "2")))
 MAX_SOURCE_CHARS = 1400
+USAGE = {"calls": 0, "failed": 0, "prompt_tokens": 0, "completion_tokens": 0}  # this process, all providers
+_USAGE_LOCK = threading.Lock()
 
 
 class AIError(Exception):
@@ -33,39 +37,97 @@ class AIError(Exception):
 
 
 def enabled() -> bool:
+    if PROVIDER == "adaption":
+        return bool(os.environ.get("ADAPTION_API_KEY"))
     return PROVIDER == "ollama"
 
 
 def info() -> dict:
-    return {"provider": PROVIDER if enabled() else "off", "model": MODEL if enabled() else None}
+    return {"provider": PROVIDER if enabled() else "off", "model": MODEL if enabled() else None,
+            **({"reason": "ADAPTION_API_KEY is not set"} if PROVIDER == "adaption" and not enabled() else {})}
 
 
-def chat(system: str, user: str, schema: dict, max_tokens: int = 900) -> tuple[dict, dict]:
-    """One structured call. Returns (object, meta{model, ms, eval_tokens}). Raises AIError with a short reason."""
-    if not enabled():
-        raise AIError("AI is off on this deployment")
+def _count(ok: bool, prompt: int | None, completion: int | None):
+    with _USAGE_LOCK:
+        USAGE["calls"] += 1
+        USAGE["failed"] += 0 if ok else 1
+        USAGE["prompt_tokens"] += prompt or 0
+        USAGE["completion_tokens"] += completion or 0
+
+
+def _ollama(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
     body = {"model": MODEL, "stream": False, "format": schema, "think": False,
             "options": {"temperature": 0, "num_ctx": 8192, "num_predict": max_tokens},
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}]}
+    r = httpx.post(f"{OLLAMA}/api/chat", json=body, timeout=TIMEOUT)
+    if r.status_code == 400 and "think" in r.text:  # models without a thinking switch reject the flag
+        body.pop("think")
+        r = httpx.post(f"{OLLAMA}/api/chat", json=body, timeout=TIMEOUT)
+    r.raise_for_status()
+    j = r.json()
+    return json_obj(j["message"]["content"]), {"prompt_tokens": j.get("prompt_eval_count"), "eval_tokens": j.get("eval_count")}
+
+
+def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[dict, dict]:
+    """Adaption hosted inference, OpenAI-compatible chat completions with a JSON schema. No tools, no memory."""
+    body = {"model": MODEL, "temperature": 0, "max_completion_tokens": max_tokens,
+            "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
+            "response_format": {"type": "json_schema", "json_schema": {"name": "echo_result", "schema": schema}}}
+    if ADAPTION_REASONING:
+        body["reasoning_effort"] = ADAPTION_REASONING
+    headers = {"Authorization": f"Bearer {os.environ['ADAPTION_API_KEY']}"}
+    deadline = time.perf_counter() + TIMEOUT
+    for attempt in (1, 2):  # one retry, only for transient failures
+        try:
+            r = httpx.post(f"{ADAPTION_URL}/chat/completions", json=body, headers=headers,
+                           timeout=max(5.0, deadline - time.perf_counter()))
+        except httpx.TransportError:
+            if attempt == 2 or time.perf_counter() > deadline - 5:
+                raise
+            continue
+        if r.status_code in (429, 500, 502, 503, 504) and attempt == 1 and time.perf_counter() < deadline - 5:
+            time.sleep(1.5)
+            continue
+        r.raise_for_status()  # 401/403/402/400/422: fail at once, never retried
+        break
+    j = r.json()
+    u = j.get("usage") or {}
+    ch = j["choices"][0]
+    msg = ch.get("message") or {}
+    meta = {"prompt_tokens": u.get("prompt_tokens"), "eval_tokens": u.get("completion_tokens"),
+            "finish_reason": ch.get("finish_reason")}
+    if msg.get("refusal"):
+        raise ValueError("refused")
+    if ch.get("finish_reason") == "length":
+        raise ValueError("truncated")
+    if not (msg.get("content") or "").strip():
+        raise ValueError("empty")
+    return json_obj(msg["content"]), meta
+
+
+def chat(system: str, user: str, schema: dict, max_tokens: int = 900) -> tuple[dict, dict]:
+    """One structured call through the configured provider. Returns (object, meta{provider, model, ms, tokens}).
+    Raises AIError with a short category (never the key, the URL or document text). Every caller (answers,
+    discovery cards, version comparison, memory compiler) goes through here, so provider switches are global."""
+    if not enabled():
+        raise AIError(info().get("reason", "AI is off on this deployment"))
     if not _SLOTS.acquire(timeout=TIMEOUT):
         raise AIError("AI is busy; try again")
     t = time.perf_counter()
+    meta: dict = {}
     try:
-        r = httpx.post(f"{OLLAMA}/api/chat", json=body, timeout=TIMEOUT)
-        if r.status_code == 400 and "think" in r.text:  # models without a thinking switch reject the flag
-            body.pop("think")
-            r = httpx.post(f"{OLLAMA}/api/chat", json=body, timeout=TIMEOUT)
-        r.raise_for_status()
-        j = r.json()
-        obj = json_obj(j["message"]["content"])
+        obj, meta = (_adaption if PROVIDER == "adaption" else _ollama)(system, user, schema, max_tokens)
     except httpx.HTTPStatusError as e:
+        _count(False, None, None)
         raise AIError(f"model HTTP {e.response.status_code}") from None
-    except (httpx.HTTPError, KeyError, ValueError) as e:
-        raise AIError(f"model unavailable ({type(e).__name__})") from None
+    except (httpx.HTTPError, KeyError, IndexError, TypeError, ValueError) as e:
+        _count(False, meta.get("prompt_tokens"), meta.get("eval_tokens"))
+        reason = str(e) if str(e) in ("refused", "truncated", "empty") else type(e).__name__
+        raise AIError(f"model unavailable ({reason})") from None
     finally:
         _SLOTS.release()
-    return obj, {"model": MODEL, "ms": round((time.perf_counter() - t) * 1000), "eval_tokens": j.get("eval_count"),
-                 "prompt_tokens": j.get("prompt_eval_count")}
+    _count(True, meta.get("prompt_tokens"), meta.get("eval_tokens"))
+    return obj, {"provider": PROVIDER, "model": MODEL, "ms": round((time.perf_counter() - t) * 1000), **meta}
 
 
 def norm(s: str) -> str:

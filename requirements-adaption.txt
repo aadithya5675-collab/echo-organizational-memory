@@ -1,0 +1,2 @@
+# Tooling only (dataset adaptation jobs, model listing). Not installed in the cloud image.
+adaption==0.20.0

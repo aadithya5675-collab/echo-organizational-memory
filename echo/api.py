@@ -288,7 +288,7 @@ def me(request: Request):
 def status():
     st = store()
     s = st.stats()
-    return {**s, "version": VERSION, "generation": echo_ai.info(),
+    return {**s, "version": VERSION, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)},
             "embedding": {"model": EMBED.model, "last_call_ok": EMBED.ok, "error": EMBED.error},
             "retrieval_mode": "hybrid (BM25 + embeddings, RRF)" if s["embedded"] else "lexical (BM25)",
             "pending": {"embeddings": len(st.pending_versions("embed_status", ("pending",))),
