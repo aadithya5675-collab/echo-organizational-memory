@@ -1,0 +1,64 @@
+{
+ "id": "verifier_adapted_v2",
+ "created_at": "2026-12-05T17:41:06+00:00",
+ "source": {
+  "pilot_dataset_id": "5bf0f116-199a-4b5a-bf50-62a8e6b375fb",
+  "run_id": "dataset-e8cc11df-cc70-4f39-b65d-3c96d4bf9779-1796491754673",
+  "seed_sha256": "0ad3b65f325b6401d1cc555011d0256116ae4ec6e6fb86e096c9deda73e6bcdd",
+  "adapted_sha256": "4d81e36abe3ee9280c7b4da398492e70a5ebc12917db976450ce3ecded529998",
+  "accepted_sha256": "e4794fb8098823c6e8990e88bd8cedac6420b0526eba9356c0b403e26dfe9091",
+  "outputs": "Adaption adapted, vetted"
+ },
+ "examples": [
+  {
+   "context": "[C1] project: Orchard Search | document: \"Brand filter shows no values\" (ticket) | event date: 2026-06-10 | location: ¶1\nSince Monday the brand facet shows no values for about 30% of products, and click-through on filtered searches dropped 18%. The catalog team says they 'tidied field names' in the product feed on 2026-06-01. The indexer ran without errors every night and document counts look normal. Nobody has yet compared the feed's field names against last month's.\n\n[H1] project: Tidewater Pipeline | document: \"Incident: dashboards showed zero revenue\" (postmortem) | event date: 2025-09-09 | location: ¶1\nThe upstream orders table renamed column 'amt' to 'amount_cents' on 2025-09-02. Our loader did not fail; it filled the missing field with nulls, and the revenue dashboard showed 0 for six days before anyone noticed. A row-count check already existed but passed because rows still arrived.",
+   "output": {
+    "verdict": "related",
+    "category": "same_mechanism",
+    "c_label": "C1",
+    "c_quote": "The catalog team says they 'tidied field names' in the product feed on 2026-06-01.",
+    "h_label": "H1",
+    "h_quote": "The upstream orders table renamed column 'amt' to 'amount_cents' on 2025-09-02.",
+    "reason": "Both involve upstream field name changes that silently caused missing downstream data despite successful ingestion and normal row counts."
+   }
+  },
+  {
+   "context": "[C1] project: Ledgerline Billing | document: \"Proposal: single-day billing engine cutover\" (design doc) | event date: 2026-08-24 | location: ¶1\nProposal to move all customers to the new billing engine on 2026-09-20 in one cutover, skipping the planned pilot of 24 hours at 5% then 25%, to save about three weeks. Proponents argue the engine passed every regression test. Finance asked whether anything in the pilot cannot be tested beforehand.\n\n[H1] project: Orchard Search | document: \"Decision: weekend full release\" (design doc) | event date: 2025-03-10 | location: ¶1\nProposal accepted on 2025-03-10 to release the checkout rewrite to all users in one weekend instead of the 5% / 25% / 100% stages, to save two weeks. The release is planned for 2025-03-15, with the staging tests described as passing.",
+   "output": {
+    "verdict": "related",
+    "category": "same_decision",
+    "c_label": "C1",
+    "c_quote": "Proposal to move all customers to the new billing engine on 2026-09-20 in one cutover, skipping the planned pilot of 24 hours at 5% then 25%",
+    "h_label": "H1",
+    "h_quote": "Proposal accepted on 2025-03-10 to release the checkout rewrite to all users in one weekend instead of the 5% / 25% / 100% stages",
+    "reason": "Both records describe the same deployment decision: skipping staged rollout phases in favor of a full cutover to save time."
+   }
+  },
+  {
+   "context": "[C1] project: Pocketfern App | document: \"Battery drain from background job scheduler\" (ticket) | event date: 2026-09-17 | location: ¶1\nUsers report 8% extra battery use per day since 4.19. The app's job scheduler wakes the device every 5 minutes to check for updates, holding a wake lock for about 20 s each time. The interval was set to 5 minutes by mistake and was meant to be 60. We will test the corrected interval on a small group.\n\n[H1] project: Tidewater Pipeline | document: \"Scheduler skipped Sunday run\" (ticket) | event date: 2025-12-09 | location: ¶1\nThe weekly report job did not run on Sunday. The cron expression had been edited to use 7 for Sunday, which this scheduler does not accept, and it silently never matched. Changing it to 0 restored the run, which was confirmed on the next Sunday. Other jobs were unaffected.",
+   "output": {
+    "verdict": "unrelated",
+    "category": "different_cause",
+    "c_label": "C1",
+    "c_quote": "The interval was set to 5 minutes by mistake and was meant to be 60",
+    "h_label": "H1",
+    "h_quote": "The cron expression had been edited to use 7 for Sunday, which this scheduler does not accept",
+    "reason": "C1 causes battery drain via an overly frequent wake-lock interval; H1 causes missed runs via invalid cron syntax."
+   }
+  },
+  {
+   "context": "[C1] project: Wardwise Scheduling | document: \"Staffing forecast calibration\" (design doc) | event date: 2026-06-05 | location: ¶1\nThe nurse staffing forecast under-predicts demand by 8% on Mondays. We will recalibrate the forecast by adding a weekday correction factor fitted on the last 26 weeks of admissions. This is a statistical adjustment of the model, not a measurement or hardware issue.\n\n[H1] project: Skylark Firmware | document: \"Factory touch-panel calibration procedure\" (design doc) | event date: 2025-03-04 | location: ¶1\nProcedure for calibrating the touch panel on the handheld controller at the factory: five-point tap pattern, stored in flash with a version tag, repeated if any point error exceeds 3 pixels. Takes about 40 seconds per unit. The procedure is routine and has no open issues.",
+   "output": {
+    "verdict": "unrelated",
+    "category": "different_cause",
+    "c_label": "C1",
+    "c_quote": "This is a statistical adjustment of the model, not a measurement or hardware issue.",
+    "h_label": "H1",
+    "h_quote": "Procedure for calibrating the touch panel on the handheld controller at the factory",
+    "reason": "C1 is a statistical model adjustment for staffing forecasts; H1 is a hardware touch-panel calibration. C1 explicitly states it is not a hardware issue."
+   }
+  }
+ ],
+ "examples_sha256": "be401b312e12e44fa31572d5b525bebd8a12fa218318afbdf8e86c7aba5ba8c4",
+ "prompt_chars": 5160
+}

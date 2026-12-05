@@ -25,6 +25,18 @@
       "run_id": "dataset-e8cc11df-cc70-4f39-b65d-3c96d4bf9779-1796491754673",
       "quote_credits": 1.0,
       "approved_credits": 1.0
+    },
+    {
+      "at": "2026-12-05T17:38:16+00:00",
+      "event": "status",
+      "status": "succeeded",
+      "row_count": 15
+    },
+    {
+      "at": "2026-12-05T17:40:16+00:00",
+      "event": "downloaded",
+      "rows": 15,
+      "sha256": "4d81e36abe3ee9280c7b4da398492e70a5ebc12917db976450ce3ecded529998"
     }
   ],
   "dataset_id": "5bf0f116-199a-4b5a-bf50-62a8e6b375fb",
@@ -40,5 +52,7 @@
   ],
   "run_id": "dataset-e8cc11df-cc70-4f39-b65d-3c96d4bf9779-1796491754673",
   "run_expand_similar_rows": 0,
-  "run_quote_credits": 1.0
+  "run_quote_credits": 1.0,
+  "adapted_rows": 15,
+  "adapted_sha256": "4d81e36abe3ee9280c7b4da398492e70a5ebc12917db976450ce3ecded529998"
 }

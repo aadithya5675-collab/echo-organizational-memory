@@ -1,0 +1,12 @@
+{
+ "seed_rows": 15,
+ "adapted_rows": 15,
+ "accepted_rows": 14,
+ "rejected_rows": 1,
+ "reasons": {
+  "verdict uncertain != label related": 1,
+  "ok": 14
+ },
+ "adapted_sha256": "4d81e36abe3ee9280c7b4da398492e70a5ebc12917db976450ce3ecded529998",
+ "accepted_sha256": "e4794fb8098823c6e8990e88bd8cedac6420b0526eba9356c0b403e26dfe9091"
+}

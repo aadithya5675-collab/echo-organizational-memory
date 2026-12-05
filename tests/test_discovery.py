@@ -378,3 +378,25 @@ def test_memory_recalled_candidate_is_shown_only_with_a_validated_ai_card(store,
     monkeypatch.setattr(ai, "PROVIDER", "ollama")
     [d] = run(Llm(lambda n: card()))                              # validated related card is shown
     assert d["status"] == "shown" and d["insight"]["relation"] == "same_kind_of_problem"
+
+
+def test_faithful_summary_longer_than_its_quote_and_elided_quotes_pass():
+    """Real-model regression: a summary drawn from the cited excerpt is valid even when its quote is short."""
+    pack = {"C1": {"text": "When the arm starts lifting a heavy payload, the motors cut out for a moment, the joint goes limp, "
+                           "and everything restarts after about a second. It happens on abrupt moves, never on slow ones.",
+                   "version": {"project": "Plover", "title": "Manipulator trial notes"}},
+            "H1": {"text": "The arm actuators intermittently stopped whenever the load changed abruptly. Adding 4,700 uF of "
+                           "bulk capacitance plus a 150 ms soft-start ramp fixed it: no dropout in 500 cycles."}}
+    card = _good()
+    card["current_problem"] = {"text": "Plover manipulator arm motors cut out and joints go limp when lifting heavy payloads "
+                                       "with abrupt moves.", "ids": ["C1"], "quote": "the motors cut out for a moment, the joint goes limp"}
+    card["past_problem"] = {"text": "Arm actuators stopped when the load changed abruptly.", "ids": ["H1"],
+                            "quote": "actuators intermittently stopped whenever the load changed abruptly"}
+    card["tried"] = [{"action": "Added bulk capacitance and a soft-start ramp.", "outcome": "worked", "ids": ["H1"],
+                      "quote": "4,700 uF of bulk capacitance... 150 ms soft-start ramp fixed it"}]
+    card["why_relevant"] = {"text": "Both arms drop out on abrupt load changes.", "ids": ["C1", "H1"],
+                            "c_quote": "It happens on abrupt moves", "h_quote": "whenever the load changed abruptly"}
+    out, probs = discovery.validate_card(card, pack)
+    assert probs == [] and out["tried"][0]["outcome"] == "worked"
+    card["tried"][0]["quote"] = "4,700 uF of bulk capacitance... a new motor"  # one fragment not in the excerpt
+    assert discovery.validate_card(card, pack)[0]["tried"] == []

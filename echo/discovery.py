@@ -38,7 +38,7 @@ GRAPH_TOP = 3
 MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "0") == "1"  # off by default: held-out added false cards (adapt/results/03)
 MEM_TOP = int(os.environ.get("ECHO_DISCOVERY_MEMORY_TOP", "2"))
 COS_MEM = float(os.environ.get("ECHO_DISCOVERY_COSINE_MEMORY", "0.40"))
-SUPPORT_MIN = 0.5  # share of a claim's content words that its quote must contain
+SUPPORT_MIN = 0.5  # share of a claim's content words found in its quote or the excerpts it cites
 CARD_TOKENS = 1600  # a full card from a 27B model can exceed 700 tokens; truncation must never skip the judge
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
 
@@ -233,10 +233,11 @@ def _words(s: str) -> set[str]:
     return {_stem(w) for w in _TOK.findall(echo_ai.norm(s)) if len(w) > 1 and w not in STOP}
 
 
-def _supported(claim: str, quote: str) -> bool:
-    """Most content words of the claim appear in the quote (shortcut: lexical overlap, not entailment)."""
+def _supported(claim: str, support: str) -> bool:
+    """Most content words of the claim appear in its quote or cited excerpts (lexical overlap, not entailment).
+    A faithful summary is longer than a 25-word quote; an invented claim uses words the cited excerpts never contain."""
     cw = _words(claim)
-    return bool(cw) and len(cw & _words(quote)) / len(cw) >= SUPPORT_MIN
+    return bool(cw) and len(cw & _words(support)) / len(cw) >= SUPPORT_MIN
 
 
 def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
@@ -269,27 +270,32 @@ def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
         if not q or not got:
             probs.append(f"{what}: {key} missing")
             return None
-        nq = echo_ai.norm(q)
-        if len(_words(q)) < 3 or len(nq.split()) > 40:
+        # an elided quote ("a ... b") passes only if every fragment is word for word in the same cited excerpt
+        frags = [echo_ai.norm(f) for f in re.split(r"\.{3}|…", q) if echo_ai.norm(f)]
+        if len(_words(q)) < 3 or sum(len(f.split()) for f in frags) > 40 or any(len(f.split()) < 2 for f in frags):
             probs.append(f"{what}: {key} must be 3-40 words with real content")
             return None
-        if not any(nq in echo_ai.norm(pack[i].get("text") or "") for i in got if i.startswith(side)):
+        if not any(all(f in echo_ai.norm(pack[i].get("text") or "") for f in frags) for i in got if i.startswith(side)):
             probs.append(f"{what}: {key} is not word for word in the cited {side} excerpt")
             return None
         return q
+
+    def cited(i: list[str] | None) -> str:
+        return " ".join(f"{pack[k].get('text') or ''} {(pack[k].get('version') or {}).get('title', '')} "
+                        f"{(pack[k].get('version') or {}).get('project', '')}" for k in (i or []))
 
     card = {"related": True, "relation": rel}
     for key, need in (("current_problem", ("C",)), ("past_problem", ("H",))):
         x = obj.get(key)
         t, i = s(x.get("text") if isinstance(x, dict) else None, 500), ids(x, need, key)
         q = quote(x, "quote", need[0], i, key)
-        if not t or not i or not q or not _supported(t, q):
+        if not t or not i or not q or not _supported(t, q + " " + cited(i)):
             probs.append(f"{key} invalid or not supported by its quote")
         card[key] = {"text": t, "ids": i, "quote": q}
     x = obj.get("why_relevant")
     t, i = s(x.get("text") if isinstance(x, dict) else None, 500), ids(x, ("C", "H"), "why_relevant")
     cq, hq = quote(x, "c_quote", "C", i, "why_relevant"), quote(x, "h_quote", "H", i, "why_relevant")
-    if not t or not i or not cq or not hq or not _supported(t, cq + " " + hq):
+    if not t or not i or not cq or not hq or not _supported(t, cq + " " + hq + " " + cited(i)):
         probs.append("why_relevant invalid or not supported by its quotes")
     card["why_relevant"] = {"text": t, "ids": i, "c_quote": cq, "h_quote": hq}
     tried = []
@@ -301,7 +307,7 @@ def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
         q = quote(a, "quote", "H", i, "tried")
         del probs[n:]  # a bad tried item is dropped, not a reason to reject the card
         out = a.get("outcome")
-        if not act or not i or not q or out not in ("worked", "failed", "partial", "unclear") or not _supported(act, q):
+        if not act or not i or not q or out not in ("worked", "failed", "partial", "unclear") or not _supported(act, q + " " + cited(i)):
             continue
         if out != "unclear" and not _OUTCOME_CUES[out].search(echo_ai.norm(q)):
             out = "unclear"  # never show an outcome the quote does not state
