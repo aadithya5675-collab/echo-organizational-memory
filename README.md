@@ -57,7 +57,11 @@ needs an explicit admin experiment mode). Memory recall is off by default (`ECHO
 there is no custom-trained checkpoint, only hosted inference and adapted example data. These held-out numbers used the
 earlier lexical candidate scorer (`8507e73`). Details: [docs/ADAPT.md](docs/ADAPT.md).
 
-<!-- VERIFIER_V2_README -->
+**v2 (precision verifier).** A short check now can run before any card is written: same mechanism, decision or
+risk, or only shared symptoms, with verbatim quotes from both sides. Adaption adapted 15 reviewed examples (14
+vetted). On a new frozen held-out set it removed false cards in local semantic mode (3 → 1) but not in the cloud's
+lexical mode (1 → 1), and Adaption's examples tied the original ones, so by the rule written before the run it is
+**not promoted** and stays off by default. Details: [docs/ADAPT.md](docs/ADAPT.md#v2-precision-verifier).
 
 ## 4. Architecture
 ```

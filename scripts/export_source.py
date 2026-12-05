@@ -64,7 +64,7 @@ def tracked() -> list[str]:
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="ECHO_TRIVORA_2026_FINAL_SOURCE.zip")
-    ap.add_argument("--results", nargs="*", default=["run3-llm", "run6-final", "adapt-heldout-run2"])
+    ap.add_argument("--results", nargs="*", default=["run3-llm", "run6-final", "adapt-heldout-run2", "v2-dev-lexical", "v2-dev-semantic", "v2-dev-lexical-rerun", "v2-dev-semantic-rerun", "v2-heldout2-lexical", "v2-heldout2-semantic"])
     a = ap.parse_args()
     if subprocess.run(["git", "status", "--porcelain", "--untracked-files=no"], cwd=ROOT, capture_output=True,
                       text=True).stdout.strip():
@@ -77,6 +77,8 @@ def main():
                 files.append(p)
             else:
                 sys.exit(f"missing approved result file: {p}")
+        if (ROOT / f"results/{run}/results.raw-scoring.json").is_file():  # pre-rescore output, kept for audit
+            files.append(f"results/{run}/results.raw-scoring.json")
     problems = []
     for p in files:
         if p.startswith("/") or ".." in Path(p).parts or "\\" in p:

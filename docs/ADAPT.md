@@ -83,9 +83,31 @@ seed task rows (synthetic) ──► Adaption Adaptive Data (+ Expand) ──►
   reviewer-correction queue feeding a second adaptation — measured on a fresh held-out set.
 
 ## v2: precision verifier
-<!-- VERIFIER_V2_RESULTS -->
+**Result on the new frozen held-out set** (`adapt/heldout2`: 22 notes; 11 should match, 7 hard negatives that each
+share jargon with a decoy record, 2 uncertain, 2 unrelated; same model, caps and candidates in every condition;
+`adapt/results/05-verifier-v2-heldout2.json`, raw records in `results/v2-heldout2-*`):
 
-Method (facts only; no held-out v2 result is recorded in this file yet):
+| Held-out v2 condition | Lexical (cloud): hits / false cards | Semantic (local): hits / false cards | Prompt tokens lexical / semantic |
+|---|---|---|---|
+| A current (no verifier) | 9/11 / 1 | 8/11 / 3 | 21.8k / 19.9k |
+| V0 verifier, no examples | 9/11 / 1 | 8/11 / 2 | 28.1k / 28.7k |
+| VR verifier + raw seed examples | 9/11 / 1 | 8/11 / 1 | 54.2k / 50.4k |
+| VA verifier + Adaption-adapted examples | 9/11 / 1 | 8/11 / 1 | 53.7k / 52.0k |
+
+**Decision (by the pre-registered rule): not promoted. The verifier stays off by default.**
+- V0 had to cut false cards in both modes. In the cloud's lexical mode every condition shows the same single false
+  card, so the rule is not met. In semantic mode the verifier helps (3 → 2 with no examples, 3 → 1 with examples).
+- Adaption-adapted examples (VA) tie the raw seed examples (VR) in both modes. They beat V0 only in semantic mode,
+  so no Adaption win is claimed.
+- No remaining false card is AI-explained; each is a retrieval-only "possible match" fallback shown after card
+  generation failed validation.
+- Scoring fix, disclosed: the first summary counted a shown hard-negative decoy as a hit (the labels name each hard
+  negative's decoy). The scores were recomputed from the saved records with no new model calls
+  (`scripts/eval_adapt.py --rescore`); the original output is kept as `results.raw-scoring.json`.
+- The verifier remains available for experiments (`ECHO_VERIFIER=1`, optional `ECHO_VERIFIER_SET`).
+
+
+Method:
 - `echo/verifier.py` checks each candidate before a card is written. It is off by default (`ECHO_VERIFIER=1` enables
   it); `ECHO_VERIFIER_SET` picks an example set, empty means no examples. The Learning Lab shows its state.
 - Pilot: 15 seed rows (`adapt/verifier_pilot/seed.jsonl`) went through one Adaption Adaptive Data run with no Expand

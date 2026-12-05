@@ -161,7 +161,7 @@ in run3.
 - Performance on real organizational data, long documents, or corpora beyond a few hundred chunks.
 - Cloud latency under load (see `docs/ARCHITECTURE.md`, Cloud deployment; the cloud generates through Adaption).
 - Any effect of the audit fixes (card and memory validation, hardened Adaption calls) on the numbers above: runs 3 and 6
-  predate them. The precision verifier's held-out v2 result is not recorded here.
+  predate them. The precision verifier's held-out v2 result is in `docs/ADAPT.md` (not promoted).
 - Adaption platform metrics (dataset quality 10.0 to 6.6, custom rubric 0 to 3.23 on 98 rows) are not end-to-end
   evidence; the custom baseline 0 looks invalid and no relative gain is claimed.
 - Test count: 297 backend tests passed at commit `9b58849`.
