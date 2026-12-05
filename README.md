@@ -74,10 +74,10 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | Knowledge graph as an extra ranking signal | measured, no gain on this corpus → opt-in (graph kept for exploration and answer context) |
 
 ## 6. What makes it different
-- **Proactive, cross-project and cited**: cards come from ordinary documents, not from identical error strings, and every sentence of a card must cite the new note and the old record.
+- **Proactive, cross-project and cited**: cards come from ordinary documents, not from identical error strings, and the card's problem statements, attempts and relevance must cite the new note and the old record (the "what may differ" and "suggested check" parts are labelled as hypotheses).
 - **Allowed to stay silent**: a calibrated gate plus an explicit "not related" verdict; suppressed candidates are shown, not hidden.
 - **Memory with time**: versions, as-of answers, validity windows and invalidated facts instead of one flat index.
-- **Verifiable**: every claim opens the original page and paragraph; nothing the model writes is shown without passing the server's checks.
+- **Verifiable**: every claim opens the original page and paragraph; the server rejects model output that cites evidence outside the retrieved set and marks quotes it cannot find in the source. A valid citation is not proof the claim is correct — that is what the evaluation measures.
 
 ## 7. Limitations and honest notes
 - The evaluation is small and synthetic; there was no user study, so no time-saved figure is claimed.
@@ -144,5 +144,6 @@ those two layers; without Ollama, Echo falls back to keyword search and labelled
 - Reused from the author's earlier project ADE: login/token handling, request-log and rate-limit helpers, the frontend build configuration.
 - Ideas from Groundhog CI, the "Context Graphs for Proactive Enterprise Agents" preprint, RAG (Lewis et al., 2020) and Reciprocal Rank Fusion (Cormack et al., 2009).
 - Sample data is synthetic; Northstar Engineering is fictional.
+- Built during TRIVORA 2026 (5 December 2026; the git history is the timeline) with Claude Code (Anthropic) as the AI coding assistant. Everything except the reused ADE pieces above was written during the event.
 
 <div align="center"><sub>MIT License</sub></div>

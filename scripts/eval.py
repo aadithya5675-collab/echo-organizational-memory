@@ -248,6 +248,17 @@ def main():
     qs = [q for q in labels["questions"] if args.split == "all" or q["split"] == args.split]
     ds = [d for d in labels["discovery"] if args.split == "all" or d["split"] in (args.split, "demo")]
     use_llm = not args.no_llm and ai.enabled()
+    # preflight: a run where the models silently fail would look like (terrible) results; refuse it instead
+    if use_llm:
+        try:
+            ai.chat("Reply with JSON.", "Say ok.", {"type": "object", "properties": {"ok": {"type": "string"}}}, 20)
+        except ai.AIError as e:
+            sys.exit(f"Generative model unreachable ({e}); start Ollama or pass --no-llm.")
+    if retrieval.EMBED.model:
+        try:
+            retrieval.EMBED(["preflight"])
+        except RuntimeError as e:
+            sys.exit(f"Embedding model unreachable ({e}); start Ollama or set ECHO_EMBED_MODEL=off.")
     started = datetime.now(timezone.utc)
     out = Path(args.out or ROOT / "results" / started.strftime("%Y%m%dT%H%M%SZ"))
     out.mkdir(parents=True, exist_ok=True)
