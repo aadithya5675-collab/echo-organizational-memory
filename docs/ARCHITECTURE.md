@@ -1,10 +1,11 @@
 # Echo architecture
 
 Echo is one Python process (FastAPI + two background workers) and one SQLite file, with a React UI served from the
-same origin. The AI runs locally through Ollama: one embedding model and one generative model. Two optional layers
+same origin. Locally the AI runs through Ollama: one embedding model and one generative model. In the cloud copy
+generation goes to Adaption hosted inference and embeddings are off (see Cloud deployment). Two optional layers
 add structure on top, both embedded in the same process with file storage: a **knowledge graph** built with
 LightRAG (NetworkX + file vector store) and a **temporal fact memory** built with Graphiti on the embedded relate-db
-graph store. No database server, message broker or paid API is needed.
+graph store. No database server or message broker is needed; Adaption hosted inference is optional and needs an API key.
 
 ```mermaid
 flowchart TD
@@ -34,8 +35,10 @@ flowchart TD
 | `echo/ingest.py` | Real text extraction (UTF-8 text, pdfium for PDF pages, DOCX XML via the standard library), limits (5 MB, 30 pages, 100k characters), extension/content checks, paragraph and page locations, chunking, instruction-like text flagging |
 | `echo/store.py` | SQLite schema, transactional writes, immutable versions with `valid_from` / `valid_until` / `superseded_by`, scope filter (`eligible`) used by every read, archive/delete cascade, timeline, discovery cards |
 | `echo/retrieval.py` | FTS5 BM25 with sanitised queries, Ollama embeddings (`truncate: false`, vectors L2-normalised), exhaustive cosine over the scoped set, RRF fusion, per-version diversity |
-| `echo/ai.py` | Grounded answers (schema, validation, repair, abstention, extractive fallback), follow-up query construction, version comparison |
-| `echo/discovery.py` | Forgotten Knowledge Discovery: candidate generation, calibrated gate, experience cards, suppression, dedup |
+| `echo/ai.py` | Grounded answers (schema, validation, repair, abstention, extractive fallback), follow-up query construction, version comparison; the single model-call boundary (Adaption hosted calls: `store: false`, finish and schema checks, total deadline, usage, health, cooldown) |
+| `echo/discovery.py` | Forgotten Knowledge Discovery: candidate generation, calibrated gate, experience cards with per-claim verbatim quote validation, suppression, dedup |
+| `echo/memory.py` | Memory compiler: facts and narratives per version, validated against the exact text sent to the model, marked generated |
+| `echo/policy.py`, `echo/verifier.py` | Judge example policies with promotion status (non-promoted ones need experiment mode); optional precision verifier (off by default, `ECHO_VERIFIER=1`) |
 | `echo/graph.py` | LightRAG adapter: indexes Echo's own chunks (so graph hits map back to citable chunks), entity/relation graph for the UI, graph ranking for Ask and discovery; deletes follow the source document |
 | `echo/facts.py` | Graphiti adapter: each version is an episode dated by its event date; extracted facts carry valid/invalid times; "what changed" lists invalidated facts and possible conflicts; every fact links back to its source versions |
 | `echo/api.py` | REST API, auth middleware, CSRF header, rate limit, security headers, background worker, seed, static UI |
@@ -99,10 +102,14 @@ the owner's request.
 | Embeddings | Ollama with `all-minilm` | Disabled by `ECHO_EMBED_MODEL=off` |
 | Generation | Ollama with `qwen3:8b` by default | Adaption with `qwen3.8-27b` when `ADAPTION_API_KEY` is set |
 | Discovery | Semantic gate and AI experience cards | Lexical gate and AI experience cards when generation is available. Retrieval-only cards use the “possible match” label. |
-| Storage | SQLite in `data/echo`, persistent | SQLite on the instance's **ephemeral** disk |
+| Memory recall in discovery | Off by default (`ECHO_DISCOVERY_MEMORY=0`) | Off by default |
+| LightRAG graph, Graphiti facts | Optional, local (`requirements-ai.txt`) | Disabled: the image installs `requirements.txt` only |
+| Storage | SQLite in `data/echo`, persistent | SQLite on the instance's **ephemeral** disk; the synthetic corpus is re-seeded at every start |
 
 Render's container runs the API and UI. When hosted generation is enabled, the configured Adaption endpoint receives
-the input for Ask, discovery, comparisons, and memory compilation. The UI reports the active provider and retrieval mode.
+the input for Ask, discovery, comparisons, and memory compilation (with `store: false`). The cloud copy therefore does
+use a model when the key is set; without the key it is labelled search-only. The UI reports the active provider, the
+retrieval mode and whether the last model call worked.
 
 ### Reliability and data retention (be precise)
 - Render's free web services spin down after 15 minutes without traffic; the next request waits for a cold start.

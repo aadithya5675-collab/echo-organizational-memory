@@ -1,12 +1,14 @@
 # Echo evaluation results
 
-## Discovery with models off
+## Discovery with models off (lexical scorer `bdaf3d5`)
 
 The lexical fallback uses the same Porter stemming as search and skips labelled metadata when selecting evidence
 sentences. It scores shared terms with inverse document frequency, checks overlap in both directions, and rewards
 independent matching sentences. The default threshold is 0.17, chosen on the original development examples.
 
-Both evaluations used the existing synthetic labels with generation and embeddings off.
+Both evaluations used the existing synthetic labels with generation and embeddings off, with the lexical scorer from
+commit `bdaf3d5`. They do not use a model, so they are not the same condition as the online tables in
+`docs/ADAPT.md`.
 
 | Corpus | Expected older record shown, before → after | Wrong records on related notes | Cards on notes with no expected match |
 |---|---:|---:|---:|
@@ -15,9 +17,14 @@ Both evaluations used the existing synthetic labels with generation and embeddin
 
 The Nova demo incident now surfaces the Horizon retrospective, and the unrelated design review stays quiet.
 The independent suite still produces false recommendations, so retrieval-only cards show the matched excerpts as
-possible matches. The hosted-model results below were collected with the earlier candidate scorer.
+possible matches. The online, model-enabled Adaption held-out results (`docs/ADAPT.md`, Adaption `qwen3.8-27b`,
+lexical candidates in keyword-only mode) were collected with the earlier candidate scorer, commit `8507e73`, and are
+not comparable number for number with the table above. The cloud runs Adaption generation when `ADAPTION_API_KEY`
+is set, so its cards come from the online condition, not from this model-off table.
 
-All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
+## Local-model results (Ollama, run3 and run6)
+
+The sections below are the local-model runs, not the model-off table. All numbers are measured by `scripts/eval.py` against the real store, retriever, embedding model and local LLM on
 the synthetic Northstar corpus (15 documents, 16 versions, 4 projects). Raw per-question and per-scan records
 (every generated answer and card) are written by the script to `results/<run>/results.json`; they are not in git, but the submission ZIP includes the raw JSON of run3 and run6. **Small samples:** treat every
 number as indicative, not as general accuracy.
@@ -152,7 +159,12 @@ in run3.
 ## 5. Not measured
 - Time saved for real users (no user study was run; no percentage is claimed).
 - Performance on real organizational data, long documents, or corpora beyond a few hundred chunks.
-- Cloud latency under load (the cloud copy has no AI; see `docs/ARCHITECTURE.md` (Cloud deployment)).
+- Cloud latency under load (see `docs/ARCHITECTURE.md`, Cloud deployment; the cloud generates through Adaption).
+- Any effect of the audit fixes (card and memory validation, hardened Adaption calls) on the numbers above: runs 3 and 6
+  predate them. The precision verifier's held-out v2 result is not recorded here.
+- Adaption platform metrics (dataset quality 10.0 to 6.6, custom rubric 0 to 3.23 on 98 rows) are not end-to-end
+  evidence; the custom baseline 0 looks invalid and no relative gain is claimed.
+- Test count: 297 backend tests passed at commit `9b58849`.
 
 ## Reproduce
 ```powershell

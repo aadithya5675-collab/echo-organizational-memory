@@ -52,7 +52,12 @@ scores), the policies with provenance, the measured comparison, and a reviewer-c
 feed the next adaptation. Measured on a frozen held-out set (re-run once after a
 truncation bug was fixed), the Adaption-adapted examples performed about the same as the original ones (false cards
 11→10 and 9→9), and examples of either kind produced more false cards than none (4 and 2), so ECHO keeps the safer
-baseline active and says so. Details: [docs/ADAPT.md](docs/ADAPT.md).
+baseline active and says so (both example policies are marked "rejected" in `adapt/policies/decisions.json`; activating one
+needs an explicit admin experiment mode). Memory recall is off by default (`ECHO_DISCOVERY_MEMORY=0`). Nothing was trained:
+there is no custom-trained checkpoint, only hosted inference and adapted example data. These held-out numbers used the
+earlier lexical candidate scorer (`8507e73`). Details: [docs/ADAPT.md](docs/ADAPT.md).
+
+<!-- VERIFIER_V2_README -->
 
 ## 4. Architecture
 ```
@@ -66,12 +71,14 @@ upload / paste ─► extract (pages, paragraphs) ─► chunk ─► SQLite: ve
 question ─► scope (current / as-of / history) ─► BM25 + embeddings ─► RRF ─► S1..S8 evidence (+ graph context)
           ─► qwen3 JSON claims ─► check IDs and quotes ─► answer with clickable sources (or "not in the library")
 ```
-- One FastAPI process, one SQLite file, a React UI on the same origin; models run locally through Ollama.
+- One FastAPI process, one SQLite file, a React UI on the same origin. Locally, models run through Ollama. The cloud copy
+  uses Adaption hosted `qwen3.8-27b` for generation when `ADAPTION_API_KEY` is set; embeddings are off there, so candidate
+  matching is lexical.
 - The scope filter runs before ranking; the model sees only scoped excerpts, never tools, URLs or the database.
 - Details: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) · [docs/AI.md](docs/AI.md)
 
 ## 5. Results
-Measured on the synthetic corpus with `scripts/eval.py` (small samples — indicative, not general accuracy).
+Measured on the synthetic corpus with `scripts/eval.py` (small samples — indicative, not general accuracy). The table below is the local-model run (run6, commit `ebb49bf`). Model-off lexical discovery (scorer `bdaf3d5`) and online Adaption held-out runs (scorer `8507e73`) are separate tables in the results file.
 Full tables, the pre-registered baseline and what changed between runs: [docs/RESULTS.md](docs/RESULTS.md).
 
 | What | Result |
@@ -88,6 +95,7 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 - **Proactive, cross-project and cited**: cards come from ordinary documents, not from identical error strings, and the card's problem statements, attempts and relevance must cite the new note and the old record (the "what may differ" and "suggested check" parts are labelled as hypotheses).
 - **Allowed to stay silent**: a calibrated gate plus an explicit "not related" verdict; suppressed candidates are shown, not hidden.
 - **Memory with time**: versions, as-of answers, validity windows and invalidated facts instead of one flat index.
+- **Checked before it is shown**: discovery cards need a verbatim quote from a cited excerpt on the right side (C for the new record, H for the older one) for each claim; a claim's text must share its words with that quote plus the cited excerpts (lexical overlap, not entailment); tried items with no supporting quote are dropped; an outcome the quote does not state is shown as "outcome not stated". The memory compiler keeps a number only if it is a whole token inside its excerpt (8 is not 80), a unit only next to the number, a date only verbatim, and a narrative field only if its excerpt supports it. Compiled entries are marked generated.
 - **Verifiable**: every claim opens the original page and paragraph; the server rejects model output that cites evidence outside the retrieved set and marks quotes it cannot find in the source. A valid citation is not proof the claim is correct — that is what the evaluation measures.
 
 ## 7. Limitations and honest notes
@@ -95,7 +103,10 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 - The model still refuses some answerable questions (3 of 33 in the final run) — it errs towards "not in the library".
 - Two related notes were missed by discovery (below the similarity gate). Using the knowledge graph to rescue them was tried and measured: it recovered neither and produced one wrong card, so it is off by default.
 - Fact extraction (Graphiti) with a local 8B model is noisy; facts are labelled as AI-extracted and link to their source.
-- The Render configuration disables local embeddings and uses Adaption for generation when a key is configured. Render's ephemeral storage is intended for the synthetic demo corpus.
+- The Render configuration disables embeddings (`ECHO_EMBED_MODEL=off`) and uses Adaption `qwen3.8-27b` for generation when `ADAPTION_API_KEY` is set; without the key the cloud copy is labelled search-only. Candidate matching there is lexical and can pick the wrong record. The local LightRAG and Graphiti layers are not part of the cloud image. Render's storage is ephemeral: the synthetic corpus is re-seeded at every start.
+- Card and memory validation checks wording overlap and exact tokens. It does not prove a claim follows from its source. Known gap: discovery reads compiled memory without checking its policy version; this has no effect by default because memory recall is off.
+- Adaption's platform metrics (dataset quality 10.0 to 6.6, custom rubric 0 to 3.23 on 98 rows) are not end-to-end evidence. The custom-rubric baseline of 0 looks invalid, so no relative gain is claimed.
+- Adaption spend: 3 credits for v1 (owner-reported) plus a 1-credit quote for the v2 pilot (`adapt/verifier_pilot/manifest.json`). No total balance is stated.
 
 ## 8. Repository map
 | Path | What |
@@ -103,7 +114,8 @@ Full tables, the pre-registered baseline and what changed between runs: [docs/RE
 | `echo/` | Backend: `ingest.py` (extraction, chunking), `store.py` (versions, SQLite, FTS5), `retrieval.py` (BM25 + embeddings + RRF), `ai.py` (grounded answers), `discovery.py` (experience cards), `graph.py` (LightRAG), `facts.py` (Graphiti), `api.py` (REST + auth) |
 | `frontend/` | React UI: Discover, Ask, Library, Memory timeline, Knowledge graph, Fact memory |
 | `samples/` | Synthetic Northstar corpus (`docs/`, `manifest.json`), live demo notes (`live/`), frozen evaluation labels (`eval/`) |
-| `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF) |
+| `scripts/` | `eval.py` (evaluation), `make_sample_pdf.py` (rebuilds the sample PDF), `export_source.py` (source archive with a secret scanner and a forbidden-path filter) |
+| `adapt/` | Adaption seed, policies and their promotion status, held-out sets (`heldout`, frozen `heldout2`), results, the precision-verifier experiment (`verifier`, `verifier_pilot`) |
 | `tests/` | Backend tests with fake models and local test clients |
 | `docs/` | [Release status](docs/RELEASE.md) · [ECHO Adapt](docs/ADAPT.md) · [Architecture](docs/ARCHITECTURE.md) · [AI](docs/AI.md) · [Results](docs/RESULTS.md) · [Demo script](docs/DEMO.md) · [Requirement matrix](docs/ACCEPTANCE.md) |
 | `Dockerfile`, `render.yaml` | Cloud deployment (Render free web service) |
@@ -139,7 +151,7 @@ on port 5173 forwards `/api/*` to Echo.
 **Try discovery:** Discover → *New activity* → paste [`samples/live/nova-incident-note-2026-12-04.md`](samples/live/nova-incident-note-2026-12-04.md)
 (project `Nova`, kind `update`, date `2026-12-04`). Then paste [`nova-design-review-2026-12-05.md`](samples/live/nova-design-review-2026-12-05.md): no card.
 
-**Tests and evaluation**
+**Tests and evaluation** (297 tests passed at commit `9b58849`, fake models, no network)
 ```powershell
 .venv\Scripts\python -m pip install -r requirements-dev.txt
 .venv\Scripts\python -m pytest -q
@@ -154,7 +166,7 @@ on port 5173 forwards `/api/*` to Echo.
 
 ## Credits
 - Open-source: [LightRAG](https://github.com/HKUDS/LightRAG) (MIT) for the knowledge graph, [Graphiti](https://github.com/getzep/graphiti) (Apache-2.0) with [relate-db](https://github.com/relatedb/relate) (Apache-2.0) for temporal facts, FastAPI, Uvicorn, Pydantic, httpx, NumPy, pypdfium2 (PDFium), SQLite FTS5, React, Vite, TypeScript, Tailwind CSS; pytest and reportlab for development.
-- Models (local, via Ollama): `qwen3:8b` (Qwen, Apache-2.0), `all-minilm` (sentence-transformers, Apache-2.0).
+- Models (local, via Ollama): `qwen3:8b` (Qwen, Apache-2.0), `all-minilm` (sentence-transformers, Apache-2.0). Hosted: `qwen3.8-27b` through Adaption Labs. No model was trained or fine-tuned for Echo.
 - Reused from the author's earlier project ADE: login/token handling, request-log and rate-limit helpers, the frontend build configuration.
 - Ideas from Groundhog CI, the "Context Graphs for Proactive Enterprise Agents" preprint, RAG (Lewis et al., 2020) and Reciprocal Rank Fusion (Cormack et al., 2009).
 - Sample data is synthetic; Northstar Engineering is fictional.

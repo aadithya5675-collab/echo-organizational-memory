@@ -22,12 +22,12 @@ seed task rows (synthetic) ──► Adaption Adaptive Data (+ Expand) ──►
 ## What runs on Adaption
 | Piece | Where | Status |
 |---|---|---|
-| Hosted inference for answers, discovery cards, version comparison and memory compilation | `echo/ai.py` (`ECHO_LLM_PROVIDER=adaption`) — one structured-chat boundary, JSON schema, no tools, usage counted, bounded retries, auth/quota errors never retried | live (local and cloud) |
+| Hosted inference for answers, discovery cards, version comparison and memory compilation | `echo/ai.py` (`ECHO_LLM_PROVIDER=adaption`) — one structured-chat boundary, JSON schema, no tools, `store: false`, usage counted (failed and truncated calls too), bounded retries inside a total deadline (`ECHO_AI_DEADLINE_S`, default 90 s), non-stop finish reasons and schema mismatches rejected, sanitized errors, 60 s cooldown for identical non-transient failures, last-call health shown in `/status` and the header; auth/quota errors never retried | live (local and cloud) |
 | Model choice | Dev split, same prompts and evidence: `qwen3.8-27b` (reasoning off) 8/8 key facts and 3/3 discoveries; `gemma-4-31b-it` 6/8, 2/3; `deepseek-v4-flash` 3/8, 0/3 (`adapt/results/01-model-selection.json`) | done |
-| Memory compiler | `echo/memory.py`: atomic facts + narratives per immutable version, excerpt-validated, transactional, removed with the document | live |
-| Adaptive Data run | dataset `a066b618-3773-43b9-a5ad-e92dccd49335`, run `dataset-d33f6ced-280a-49de-b8f3-a135f1ddb327-1796469323589`, quoted 2 credits (adapt 44 rows + Expand 100 similar rows); whole project including all inference used 3 credits (1,250 → 1,247), blueprint = evidence-only rules (`scripts/adaption_jobs.py`, `adapt/manifest.json`) | succeeded |
-| Platform dataset quality | score 10.0 → 6.6 (−34 %) as returned by Adaption's evaluation of the adapted dataset | recorded |
-| Custom-rubric evaluation | rubric in `scripts/adaption_jobs.py` (same causal problem, valid labels, exact units, correct abstention): 98 rows scored, 0.0 → 3.23 as returned. A "before" of exactly 0 looks like a judge/format artefact, so it is not claimed as an improvement | recorded |
+| Memory compiler | `echo/memory.py`: atomic facts + narratives per immutable version, validated against the exact text sent to the model (numbers as whole tokens, units next to the number, dates verbatim, each narrative field supported by its excerpt, negated cause forces cause "", outcome only if stated; malformed output fails closed), entries marked generated, transactional, removed with the document | live |
+| Adaptive Data run | dataset `a066b618-3773-43b9-a5ad-e92dccd49335`, run `dataset-d33f6ced-280a-49de-b8f3-a135f1ddb327-1796469323589`, quoted 2 credits (adapt 44 rows + Expand 100 similar rows); whole v1 project including all inference used 3 credits in total (owner-reported), blueprint = evidence-only rules (`scripts/adaption_jobs.py`, `adapt/manifest.json`) | succeeded |
+| Platform dataset quality | score 10.0 → 6.6 (−34 %) as returned by Adaption's evaluation of the adapted dataset. This is a platform metric, not end-to-end evidence | recorded |
+| Custom-rubric evaluation | rubric in `scripts/adaption_jobs.py` (same causal problem, valid labels, exact units, correct abstention): 98 rows scored, 0.0 → 3.23 as returned. The custom baseline of exactly 0 looks invalid (a judge or format artefact), so no relative gain is claimed | recorded |
 
 ## The data loop
 - **Seed** (`adapt/seed/`): 44 synthetic rows (CC0) for one narrow task — cross-project relevance judgment with
@@ -46,13 +46,15 @@ seed task rows (synthetic) ──► Adaption Adaptive Data (+ Expand) ──►
   sources automatically; deleting a source removes its cards, reviews and exports.
 
 ## Measured results
-- Dev check of compiled-memory recall (5 notes): keyword-only (cloud) mode found 2/3 → **3/3** with 0 false cards;
+- Dev check of compiled-memory recall (5 notes; earlier candidate scorer, before `bdaf3d5`): keyword-only (cloud) mode found 2/3 → **3/3** with 0 false cards;
   semantic mode unchanged at 3/3 (`adapt/results/02-dev-memory-recall.json`).
 - Held-out comparison (`adapt/heldout`, 25 notes — 16 that should match, 9 that should not — frozen in `080c459`
   before any policy existed; same model, evidence, candidates and budget in every condition). **Run 1 was invalid**:
   some judge replies were cut off (schema-constrained decoding looped on whitespace) and those cards fell back to
   retrieval-only, which hit condition A hardest. The bug was fixed in `8507e73` and the same frozen set re-run once
-  with nothing else changed (`adapt/results/04-heldout-rerun.json`; run 1 kept as `03-heldout.json`, marked superseded):
+  with nothing else changed (`adapt/results/04-heldout-rerun.json`; run 1 kept as `03-heldout.json`, marked superseded).
+  These are online, model-enabled runs that used the earlier lexical candidate scorer (`8507e73`), not the newer
+  model-off scorer (`bdaf3d5`):
 
 | Condition | Semantic: found / false cards / precision | Keyword-only (cloud): found / false cards / precision | Prompt tokens (semantic) |
 |---|---|---|---|
@@ -68,14 +70,51 @@ seed task rows (synthetic) ──► Adaption Adaptive Data (+ Expand) ──►
   cause) than no examples at all, and multiplies prompt tokens 4–8×. Memory recall found one more record in semantic
   mode (and both supersession cases there) but also more false candidates.
 - *Decision*: the promotion gate (no increase in false recommendations) is not met, so the default stays **A**: no
-  active policy and memory recall off (`ECHO_DISCOVERY_MEMORY=0`). The memory compiler still runs and is shown on every
-  document; both policies stay available in the Learning Lab (admin, reversible) for inspection.
+  active policy and memory recall off (`ECHO_DISCOVERY_MEMORY=0`, everywhere including the cloud). The memory compiler
+  still runs and is shown on every document. `adapt/policies/decisions.json` marks `adapted_v1` and `baseline_v0`
+  "rejected" with `adapt/results/04-heldout-rerun.json` as evidence. Activating a policy that is not promoted needs
+  explicit experiment mode (admin); the Learning Lab shows each policy's status, the effective policy and the
+  `ECHO_POLICY` environment override. Reviewer export only exports verified rows.
+- *Known gap*: discovery reads compiled memory without checking its policy version. With memory recall off this has no
+  effect on defaults.
 - Keyword-only numbers used the candidate scorer from before `bdaf3d5` (the newer model-off lexical fallback is
-  measured separately in `docs/RESULTS.md`). The model-selection dev run also had one truncated card.
+  measured separately in `docs/RESULTS.md`; the two are not directly comparable). The model-selection dev run also had one truncated card.
 - *Next cycle (not run)*: more hard negatives in the seed, a judge rubric that weights cause over vocabulary, and the
   reviewer-correction queue feeding a second adaptation — measured on a fresh held-out set.
 
+## v2: precision verifier
+<!-- VERIFIER_V2_RESULTS -->
+
+Method (facts only; no held-out v2 result is recorded in this file yet):
+- `echo/verifier.py` checks each candidate before a card is written. It is off by default (`ECHO_VERIFIER=1` enables
+  it); `ECHO_VERIFIER_SET` picks an example set, empty means no examples. The Learning Lab shows its state.
+- Pilot: 15 seed rows (`adapt/verifier_pilot/seed.jsonl`) went through one Adaption Adaptive Data run with no Expand
+  rows. Quote 1 credit, approved 1 credit (`adapt/verifier_pilot/manifest.json`). 15 rows came back.
+- Vetting (`adapt/verifier/vet.py`): 14 of 15 accepted. The one rejection: "verdict uncertain != label related". The
+  other 14 are "ok" (`adapt/verifier_pilot/out/vet_report.json`).
+- Matched example sets (`adapt/verifier/sets/`): `verifier_raw_v2` (the reviewed seed outputs) and
+  `verifier_adapted_v2` (Adaption's vetted outputs), built by `adapt/verifier/build_sets.py` from the same 4 rows
+  (2 related, 2 unrelated) with identical trimmed contexts, so they differ only in the outputs.
+- New frozen held-out set: `adapt/heldout2` (fictional Larkmoor Cooperative, 15 history documents, 22 new notes),
+  committed in `f557f00` before any v2 seed or Adaption job, never used for tuning.
+- The decision rule was written before the held-out v2 run: `adapt/verifier/PREREGISTRATION.md`.
+
+Development results on `adapt/heldout` (copied from `adapt/verifier/PREREGISTRATION.md`; hits are out of 16 related notes;
+false cards as counted by the evaluation):
+
+| Dev condition | Lexical hits / false cards | Semantic hits / false cards |
+|---|---|---|
+| A current (no verifier) | 15/16 / 2 | 14/16 / 2 |
+| V0 verifier, no examples | 14/16 / 0 | 14/16 / 0 |
+| VR verifier + raw seed examples | 14/16 / 0 | 13/16 / 0 |
+| VA verifier + Adaption-adapted examples | 14/16 / 0 | 13/16 / 0 |
+
+Network ConnectErrors invalidated lexical VR/VA and semantic V0/VR in the first pass; those were rerun
+(`results/v2-dev-*-rerun`). On dev, examples did not help and roughly doubled prompt tokens, so the candidate is V0.
+`adapt/heldout` had been used before, so these are development numbers, not a clean test.
+
 ## Not done (and why)
+- **Training**: no model was trained or fine-tuned. No trained checkpoint exists.
 - **AutoScientist**: entitled (15+ trainable bases, smallest Gemma 3 4B with LoRA), but there is no cost quote for
   training runs, our task data is ~44 vetted rows against documented examples of ~20,000, and serving a checkpoint
   needs a local PyTorch/PEFT stack that was not verified on this laptop. Not launched.
