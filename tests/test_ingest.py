@@ -195,3 +195,11 @@ def test_text_starting_with_pk_is_accepted():
 def test_short_note_without_punctuation_is_still_indexed(text):
     cs = chunks_of("note.txt", text)
     assert cs and text.split()[0] in " ".join(c["text"] for c in cs)
+
+
+def test_label_lines_and_greetings_stay_in_the_chunk_text():
+    from echo.ingest import chunk, extract
+    text = (b"From: Ravi Kumar (finance)\nTo: Sofia Mendes\nSubject: Re: laptops\n\nHi Sofia,\n\n"
+            b"Approved: six analyst laptops within the hardware budget for the quarter.\n")
+    body = " ".join(c["text"] for c in chunk(extract("mail.txt", text)))
+    assert "From: Ravi Kumar (finance)" in body and "Hi Sofia," in body and "Approved: six analyst laptops" in body

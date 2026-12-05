@@ -181,7 +181,10 @@ def _paragraphs(text: str, pdf: bool = False) -> list[str]:
 
 
 def _is_heading(p: str) -> bool:
-    return p.startswith("#") or (len(p) < 80 and not p.rstrip().endswith((".", "?", "!", ":", ";")) and len(p.split()) <= 10)
+    # "From: Ravi", "Owner: Sofia" are content (who/when), and a line ending in a comma is a greeting or clause
+    if re.match(r"^[A-Z][\w ]{0,24}:\s+\S", p):
+        return False
+    return p.startswith("#") or (len(p) < 80 and not p.rstrip().endswith((".", "?", "!", ":", ";", ",")) and len(p.split()) <= 10)
 
 
 def chunk(segments: list[dict]) -> list[dict]:
