@@ -1,0 +1,39 @@
+{
+ "title": "Hosted model selection on the development split (Adaption inference)",
+ "notes": "Same retrieval, prompts and synthetic dev questions/notes; dev split only (no held-out data). Chosen: qwen3.8-27b with reasoning_effort none.",
+ "table": [
+  {
+   "model": "qwen3.8-27b",
+   "reasoning": "none",
+   "key_facts": "8/8",
+   "wrongly_refused": "0/8",
+   "unanswerable_refused": "2/2",
+   "citations_valid": "24/24",
+   "discovery_found": "3/3",
+   "false_cards": "0",
+   "median_answer_s": "3.6"
+  },
+  {
+   "model": "gemma-4-31b-it",
+   "reasoning": "model default",
+   "key_facts": "6/8",
+   "wrongly_refused": "2/8",
+   "unanswerable_refused": "2/2",
+   "citations_valid": "8/8",
+   "discovery_found": "2/3",
+   "false_cards": "0",
+   "median_answer_s": "3.6"
+  },
+  {
+   "model": "deepseek-v4-flash",
+   "reasoning": "none",
+   "key_facts": "3/8",
+   "wrongly_refused": "5/8",
+   "unanswerable_refused": "2/2",
+   "citations_valid": "10/10",
+   "discovery_found": "0/3",
+   "false_cards": "0",
+   "median_answer_s": "2.7"
+  }
+ ]
+}

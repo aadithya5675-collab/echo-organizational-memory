@@ -15,7 +15,7 @@ data/
 demo-login.txt
 
 # Evaluation output (regenerate with scripts/eval.py; summary lives in docs/RESULTS.md)
-results/
+/results/
 
 # Frontend
 frontend/node_modules/
