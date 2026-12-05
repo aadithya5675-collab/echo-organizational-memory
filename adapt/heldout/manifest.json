@@ -1,0 +1,151 @@
+{
+  "dataset": "Kestrel Dynamics (fictional) - frozen held-out evaluation library for ECHO proactive discovery",
+  "note": "All people, projects, figures and events are invented. Synthetic, CC0. Never used for tuning.",
+  "documents": [
+    {
+      "file": "library/fulmar-rail-sag-retrospective-2026-02.md",
+      "doc_key": "fulmar-rail-sag",
+      "title": "Fulmar archived experiment: arm actuators stopped under sudden load changes",
+      "project": "Fulmar",
+      "kind": "lesson",
+      "occurred_at": "2026-02-10",
+      "author": "Mira Castellan"
+    },
+    {
+      "file": "library/plover-actuator-binding-lesson-2026-03.md",
+      "doc_key": "plover-binding-lesson",
+      "title": "Plover lesson: linear actuator stalls traced to mechanical binding",
+      "project": "Plover",
+      "kind": "lesson",
+      "occurred_at": "2026-03-04",
+      "author": "Jonas Frey"
+    },
+    {
+      "file": "library/merlin-thermal-drift-lesson-2026-03.md",
+      "doc_key": "merlin-thermal-drift",
+      "title": "Merlin lesson: IMU bias crept upward as the enclosure warmed",
+      "project": "Merlin",
+      "kind": "lesson",
+      "occurred_at": "2026-03-18",
+      "author": "Ines Okafor"
+    },
+    {
+      "file": "library/merlin-clock-drift-lesson-2026-04.md",
+      "doc_key": "merlin-clock-drift",
+      "title": "Merlin lesson: timestamps drifted apart between logger nodes",
+      "project": "Merlin",
+      "kind": "lesson",
+      "occurred_at": "2026-04-02",
+      "author": "Ines Okafor"
+    },
+    {
+      "file": "library/osprey-pack-cutoff-report-2026-04.md",
+      "doc_key": "osprey-pack-cutoff",
+      "title": "Osprey report: bench load shut off early on a battery pack",
+      "project": "Osprey",
+      "kind": "report",
+      "occurred_at": "2026-04-15",
+      "author": "Dario Vance"
+    },
+    {
+      "file": "library/skua-soak-gate-v1-2026-05.md",
+      "doc_key": "skua-soak-gate",
+      "title": "Skua decision: release candidates need a soak run before shipping",
+      "project": "Skua",
+      "kind": "decision",
+      "occurred_at": "2026-05-06",
+      "author": "Petra Lindqvist"
+    },
+    {
+      "file": "library/skua-soak-gate-v2-2026-09.md",
+      "version_of": "skua-soak-gate",
+      "title": "Skua decision: release candidates need a soak run before shipping",
+      "project": "Skua",
+      "kind": "decision",
+      "occurred_at": "2026-09-14",
+      "author": "Petra Lindqvist",
+      "note": "Supersedes the 6 May 2026 soak gate (48 hours)."
+    },
+    {
+      "file": "library/skua-spindle-chatter-lesson-2026-05.md",
+      "doc_key": "skua-spindle-chatter",
+      "title": "Skua lesson: spindle chatter marks on thin-wall parts",
+      "project": "Skua",
+      "kind": "lesson",
+      "occurred_at": "2026-05-20",
+      "author": "Hugo Brandt"
+    },
+    {
+      "file": "library/osprey-thermocouple-noise-lesson-2026-06.md",
+      "doc_key": "osprey-thermocouple-noise",
+      "title": "Osprey lesson: thermocouple readings spiked when the circulation pump ran",
+      "project": "Osprey",
+      "kind": "lesson",
+      "occurred_at": "2026-06-03",
+      "author": "Dario Vance"
+    },
+    {
+      "file": "library/plover-wheel-odometry-decision-2026-06.md",
+      "doc_key": "plover-wheel-odometry",
+      "title": "Plover decision: fuse wheel encoders with inertial data for position",
+      "project": "Plover",
+      "kind": "decision",
+      "occurred_at": "2026-06-20",
+      "author": "Jonas Frey"
+    },
+    {
+      "file": "library/merlin-packet-loss-lesson-2026-07.md",
+      "doc_key": "merlin-packet-loss",
+      "title": "Merlin lesson: telemetry packet loss in the hangar",
+      "project": "Merlin",
+      "kind": "lesson",
+      "occurred_at": "2026-07-08",
+      "author": "Ines Okafor"
+    },
+    {
+      "file": "library/plover-watchdog-reset-lesson-2026-08.md",
+      "doc_key": "plover-watchdog-lesson",
+      "title": "Plover lesson: controller kept resetting from a blocked bus read",
+      "project": "Plover",
+      "kind": "lesson",
+      "occurred_at": "2026-08-25",
+      "author": "Jonas Frey"
+    },
+    {
+      "file": "library/fulmar-gripper-review-2026-03.md",
+      "doc_key": "fulmar-gripper-meeting",
+      "title": "Fulmar gripper review meeting",
+      "project": "Fulmar",
+      "kind": "meeting",
+      "occurred_at": "2026-03-25",
+      "author": "Mira Castellan"
+    },
+    {
+      "file": "library/skua-coolant-meeting-2026-07.md",
+      "doc_key": "skua-coolant-meeting",
+      "title": "Skua coolant concentration meeting",
+      "project": "Skua",
+      "kind": "meeting",
+      "occurred_at": "2026-07-22",
+      "author": "Hugo Brandt"
+    },
+    {
+      "file": "library/osprey-calibration-planning-2026-08.md",
+      "doc_key": "osprey-calibration-planning",
+      "title": "Osprey calibration planning meeting",
+      "project": "Osprey",
+      "kind": "meeting",
+      "occurred_at": "2026-08-12",
+      "author": "Dario Vance"
+    },
+    {
+      "file": "library/merlin-gnss-dropout-meeting-2026-08.md",
+      "doc_key": "merlin-gps-meeting",
+      "title": "Merlin satellite positioning dropout meeting",
+      "project": "Merlin",
+      "kind": "meeting",
+      "occurred_at": "2026-08-19",
+      "author": "Ines Okafor"
+    }
+  ]
+}
