@@ -187,11 +187,27 @@ class Store:
         with self.conn() as c:
             ids = [r[0] for r in c.execute("SELECT c.id FROM chunks c JOIN versions v ON v.id=c.version_id WHERE v.doc_id=?", (doc_id,))]
             c.executemany("DELETE FROM chunks_fts WHERE chunk_id=?", [(i,) for i in ids])
+            # cards cite secondary sources by chunk id inside JSON (no FK), so remove every card citing ANY of these chunks
+            c.execute("DELETE FROM discoveries WHERE EXISTS (SELECT 1 FROM json_each(discoveries.sources) s"
+                      " WHERE json_extract(s.value, '$.chunk_id') IN (SELECT value FROM json_each(?)))", (json.dumps(ids),))
             return c.execute("DELETE FROM documents WHERE id=? AND workspace=?", (doc_id, WORKSPACE)).rowcount > 0
 
     # ---------- discovery cards ----------
+    @staticmethod
+    def _sources_state(c, chunk_ids: list[str]) -> dict[str, sqlite3.Row]:
+        """chunk id -> (version status, archived) for the cited chunks that still exist in this workspace."""
+        return {r["id"]: r for r in c.execute(
+            "SELECT ch.id, v.id AS vid, d.active_version, d.archived FROM chunks ch JOIN versions v ON v.id=ch.version_id"
+            " JOIN documents d ON d.id=v.doc_id WHERE d.workspace=? AND ch.id IN (SELECT value FROM json_each(?))",
+            (WORKSPACE, json.dumps(chunk_ids)))}
+
     def save_discovery(self, card: dict) -> bool:
+        """Saves only if every cited chunk still exists in a non-archived document (a scan may race a delete)."""
+        ids = [s["chunk_id"] for s in card["sources"]]
         with self.conn() as c:
+            state = self._sources_state(c, ids)
+            if not ids or len(state) != len(set(ids)) or any(r["archived"] for r in state.values()):
+                return False
             return c.execute(
                 "INSERT OR IGNORE INTO discoveries(id, new_version, old_version, score, signals, sources, insight, mode, status,"
                 " created_at) VALUES(?,?,?,?,?,?,?,?,?,?)",
@@ -215,16 +231,23 @@ class Store:
             q += " AND d.status='shown' AND COALESCE(d.feedback,'')!='dismissed'"
         q += " ORDER BY d.created_at DESC, d.score DESC LIMIT ?"
         with self.conn() as c:
-            rows = [dict(r) for r in c.execute(q, (*args, limit))]
-            for r in rows:
+            out = []
+            for r in (dict(x) for x in c.execute(q, (*args, limit * 3))):
                 for k in ("signals", "sources", "insight"):
                     r[k] = json.loads(r[k]) if r[k] else None
+                ids = [s.get("chunk_id") for s in r["sources"] or []]
+                state = self._sources_state(c, ids)
+                # every cited source must still exist and not be archived, or the card is not shown at all
+                if not ids or len(state) != len(set(ids)) or any(x["archived"] for x in state.values()):
+                    continue
                 r["new"] = self.version(r["new_version"], c)
                 r["old"] = self.version(r["old_version"], c)
-                r["stale"] = r["old"]["status"] != "current"  # history has a newer version since the card was made
+                # stale if ANY cited source has a newer version since the card was made
+                r["stale"] = any(x["vid"] != x["active_version"] for x in state.values())
                 if r["new"]["occurred_at"] and r["old"]["occurred_at"]:
                     r["gap_days"] = (date.fromisoformat(r["new"]["occurred_at"]) - date.fromisoformat(r["old"]["occurred_at"])).days
-            return rows
+                out.append(r)
+            return out[:limit]
 
     # ---------- reads ----------
     def version(self, vid: str, c=None) -> dict:

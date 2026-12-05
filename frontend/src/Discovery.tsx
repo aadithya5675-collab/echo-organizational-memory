@@ -137,6 +137,14 @@ function Evidence({ c, onOpen }: { c: Discovery; onOpen: Open }) {
         </Section>
       )}
       {!c.insight && (
+        <p role="note" className="rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-200">
+          <strong>Possible match only — not verified by AI.</strong>{' '}
+          {c.signals.mode?.startsWith('lexical')
+            ? 'Found by shared words, which can point at the wrong record. Read both excerpts before relying on it.'
+            : 'The AI explanation is unavailable; check the excerpts yourself.'}
+        </p>
+      )}
+      {!c.insight && (
         <Section title="Retrieved excerpts">
           <ul className="flex flex-wrap gap-2">
             {c.sources.map((s) => (

@@ -113,7 +113,8 @@ def test_delete_cascades_everything(store, fake_embed):
     b = add(store, "b", "Nova pool starvation after failover again today.", project="Nova", occurred="2026-11-01")
     for v in (a, b):
         index_version(store, v["id"], fake_embed)
-    card = {"new_version": b["id"], "old_version": a["id"], "score": .9, "signals": {}, "sources": [], "mode": "m", "status": "shown"}
+    srcs = [{"label": lab, "chunk_id": store.chunks_of(v["id"])[0]["id"]} for lab, v in (("C1", b), ("H1", a))]
+    card = {"new_version": b["id"], "old_version": a["id"], "score": .9, "signals": {}, "sources": srcs, "mode": "m", "status": "shown"}
     assert store.save_discovery(card)
     cids = [c["id"] for c in store.chunks_of(a["id"])]
     assert cids and count(store, "SELECT COUNT(*) FROM memory_items") > 0

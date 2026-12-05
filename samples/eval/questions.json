@@ -1,5 +1,5 @@
 {
- "note": "Frozen evaluation labels for Echo. Kept out of the library (never ingested). gold = doc_key(s) that contain the evidence; facts = groups of alternatives, every group must appear in the answer (case-insensitive); must_not = strings that must not appear; abstain = the corpus does not contain the answer. Written 2026-12-05 before running the evaluation; dev questions may be used for tuning, held-out ones may not. held_out_2 was written on 2026-12-05 after run1, before any prompt change, and never used for tuning.",
+ "note": "Frozen evaluation labels for Echo. Kept out of the library (never ingested). gold = doc_key(s) that contain the evidence; facts = groups of alternatives, every group must appear in the answer (case-insensitive); must_not = strings that must not appear; abstain = the corpus does not contain the answer. Written 2026-12-05 before running the evaluation; dev questions may be used for tuning, held-out ones may not. held_out_2 was written on 2026-12-05 after run1, before any prompt change, and never used for tuning. held_out_3 was written on 2026-12-05 15:55 IST, before the label-line chunking fix, and never used for tuning.",
  "questions": [
   {
    "id": "d01",
@@ -516,6 +516,119 @@
    "facts": [
     [
      "midnight"
+    ]
+   ]
+  },
+  {
+   "id": "m01",
+   "split": "held_out_3",
+   "category": "direct",
+   "q": "Who reviewed the Atlas data retention compliance, and when is the next review?",
+   "gold": [
+    "atlas-retention-review"
+   ],
+   "facts": [
+    [
+     "hannah"
+    ],
+    [
+     "march 2027"
+    ]
+   ]
+  },
+  {
+   "id": "m02",
+   "split": "held_out_3",
+   "category": "direct",
+   "q": "Who attended the Horizon release 4.x planning meeting?",
+   "gold": [
+    "horizon-release-planning"
+   ],
+   "facts": [
+    [
+     "priya"
+    ],
+    [
+     "daniel"
+    ]
+   ]
+  },
+  {
+   "id": "m03",
+   "split": "held_out_3",
+   "category": "direct",
+   "q": "Who wrote the Orion lesson about the forgotten feature flag?",
+   "gold": [
+    "orion-flag-lesson"
+   ],
+   "facts": [
+    [
+     "tomas"
+    ]
+   ]
+  },
+  {
+   "id": "m04",
+   "split": "held_out_3",
+   "category": "paraphrase",
+   "q": "How long did the expired certificate outage on Horizon last?",
+   "gold": [
+    "horizon-cert-incident"
+   ],
+   "facts": [
+    [
+     "09:10",
+     "11:45",
+     "2 hours",
+     "two and a half",
+     "2.5"
+    ]
+   ]
+  },
+  {
+   "id": "m05",
+   "split": "held_out_3",
+   "category": "multi_doc",
+   "q": "What delivery and security conditions apply to the Atlas analyst laptops?",
+   "gold": [
+    "atlas-laptops-email"
+   ],
+   "facts": [
+    [
+     "two weeks"
+    ],
+    [
+     "encrypt"
+    ]
+   ],
+   "must_not": [
+    "unlimited"
+   ]
+  },
+  {
+   "id": "m06",
+   "split": "held_out_3",
+   "category": "unanswerable",
+   "q": "What did the Orion team decide about GPU hardware purchases?",
+   "gold": [],
+   "abstain": true
+  },
+  {
+   "id": "m07",
+   "split": "held_out_3",
+   "category": "history",
+   "q": "Who owns the Atlas status reporting decision, and did the cadence change?",
+   "gold": [
+    "atlas-status-cadence"
+   ],
+   "facts": [
+    [
+     "sofia"
+    ],
+    [
+     "fortnight",
+     "every second friday",
+     "two weeks"
     ]
    ]
   }
