@@ -1,0 +1,42 @@
+{
+ "title": "Compiled-memory recall on the development set (5 notes, qwen3.8-27b on Adaption)",
+ "notes": "Dev only, settings fixed before this run (memory top 2, similarity floor 0.40). Library compile cost per mode: [{'versions': 16, 'status': {'failed': 1, 'done': 6, 'partial': 9}, 'seconds': 142.3, 'prompt_tokens': 6724, 'completion_tokens': 12764}, {'versions': 16, 'status': {'done': 7, 'partial': 9}, 'seconds': 112.3, 'prompt_tokens': 7446, 'completion_tokens': 13901}]. Small sample.",
+ "table": [
+  {
+   "mode": "semantic",
+   "condition": "previous ECHO",
+   "found": "3/3",
+   "false_cards": 0,
+   "median_s": 5.79,
+   "prompt_tokens": 1765,
+   "completion_tokens": 964
+  },
+  {
+   "mode": "semantic",
+   "condition": "compiled memory + baseline_v0",
+   "found": "3/3",
+   "false_cards": 0,
+   "median_s": 11.44,
+   "prompt_tokens": 15008,
+   "completion_tokens": 4352
+  },
+  {
+   "mode": "lexical",
+   "condition": "previous ECHO",
+   "found": "2/3",
+   "false_cards": 0,
+   "median_s": 0.04,
+   "prompt_tokens": 904,
+   "completion_tokens": 517
+  },
+  {
+   "mode": "lexical",
+   "condition": "compiled memory + baseline_v0",
+   "found": "3/3",
+   "false_cards": 0,
+   "median_s": 11.69,
+   "prompt_tokens": 41282,
+   "completion_tokens": 4721
+  }
+ ]
+}

@@ -25,16 +25,25 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 HELD = ROOT / "adapt" / "heldout"
+SETS = {"heldout": HELD, "dev": ROOT / "samples"}  # dev = the original sample corpus and its dev discovery notes
 
 
-def run(mode: str, conditions: list[str]) -> dict:
+def labels_for(which: str) -> list[dict]:
+    if which == "heldout":
+        return json.loads((HELD / "labels.json").read_text(encoding="utf-8"))["discovery"]
+    rows = json.loads((ROOT / "samples" / "eval" / "questions.json").read_text(encoding="utf-8"))["discovery"]
+    return [{**r, "file": "eval/" + r["file"], "kind": "positive" if r["expect"] else "unrelated"}
+            for r in rows if r["split"] == "dev"]
+
+
+def run(mode: str, conditions: list[str], which: str = "heldout") -> dict:
     from echo import ai, api, discovery, memory, policy, retrieval
     from echo.ingest import extract
     from echo.store import Store
     if mode == "lexical":
         retrieval.EMBED.model = None
     tmp = Path(tempfile.mkdtemp(prefix=f"echo-adapt-{mode}-"))
-    api.SAMPLES = HELD
+    api.SAMPLES = SETS[which]
     st = Store(tmp)
     api.STATE["store"] = st
     api.seed(st, background=False)
@@ -45,7 +54,7 @@ def run(mode: str, conditions: list[str]) -> dict:
               "seconds": round(time.perf_counter() - t, 1),
               "prompt_tokens": ai.USAGE["prompt_tokens"] - u0["prompt_tokens"],
               "completion_tokens": ai.USAGE["completion_tokens"] - u0["completion_tokens"]}
-    labels = json.loads((HELD / "labels.json").read_text(encoding="utf-8"))["discovery"]
+    labels = labels_for(which)
     pols = {"A": None, "B": policy.load("baseline_v0"), "C": policy.load("baseline_v0"), "D": policy.load("adapted_v1")}
     out = {"mode": mode, "ingest": ingest, "conditions": {}}
     for cond in conditions:
@@ -55,7 +64,7 @@ def run(mode: str, conditions: list[str]) -> dict:
         discovery.MEMORY_RECALL = cond in ("C", "D")
         recs = []
         for it in labels:
-            f = HELD / it["file"]
+            f = SETS[which] / it["file"]
             v = st.add({"title": f.stem, "project": it["project"], "kind": "update", "occurred_at": it["date"]},
                        extract(f.name, f.read_bytes()), "eval")
             retrieval.index_version(st, v["id"])
@@ -105,14 +114,15 @@ def main():
     ap.add_argument("--out", required=True)
     ap.add_argument("--conditions", nargs="+", default=["A", "B", "C", "D"])
     ap.add_argument("--modes", nargs="+", default=["semantic", "lexical"])
+    ap.add_argument("--set", default="heldout", choices=["heldout", "dev"])
     a = ap.parse_args()
     from echo import ai, memory
     if not ai.enabled():
         sys.exit("AI provider not enabled (set ECHO_LLM_PROVIDER and its key).")
     git = subprocess.run(["git", "rev-parse", "--short=12", "HEAD"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
     meta = {"git": git, "provider": ai.PROVIDER, "model": ai.MODEL, "reasoning": ai.ADAPTION_REASONING,
-            "memory_policy": memory.POLICY, "heldout": "adapt/heldout (frozen in 080c459)", "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
-    res = {"meta": meta, "runs": [run(m, a.conditions) for m in a.modes]}
+            "memory_policy": memory.POLICY, "set": a.set, "heldout": "adapt/heldout (frozen in 080c459)", "started": time.strftime("%Y-%m-%dT%H:%M:%S")}
+    res = {"meta": meta, "runs": [run(m, a.conditions, a.set) for m in a.modes]}
     out = Path(a.out)
     out.mkdir(parents=True, exist_ok=True)
     (out / "results.json").write_text(json.dumps(res, indent=1), encoding="utf-8")
