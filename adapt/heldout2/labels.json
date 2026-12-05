@@ -1,0 +1,181 @@
+{
+  "note": "Frozen labels, written 2026-12-05T18:00:00Z, independent of adapt/seed and adapt/heldout. Never use for tuning.",
+  "discovery": [
+    {
+      "file": "notes/cold-chain-tags.md",
+      "project": "Quillon",
+      "date": "2026-10-06",
+      "expect": "marl-label-peel",
+      "kind": "positive",
+      "family": "adhesive-cold-wet"
+    },
+    {
+      "file": "notes/pale-after-navy.md",
+      "project": "Brindle",
+      "date": "2026-10-08",
+      "expect": "marl-probe-carryover",
+      "kind": "positive",
+      "family": "residue-carryover"
+    },
+    {
+      "file": "notes/hourly-lane-jam.md",
+      "project": "Brindle",
+      "date": "2026-10-09",
+      "expect": "quillon-wave-congestion",
+      "kind": "positive",
+      "family": "synchronized-release-crowding"
+    },
+    {
+      "file": "notes/hard-water-washer.md",
+      "project": "Marl",
+      "date": "2026-10-14",
+      "expect": "sedge-emitter-scale",
+      "kind": "positive",
+      "family": "mineral-scale-orifice"
+    },
+    {
+      "file": "notes/film-label-offset.md",
+      "project": "Quillon",
+      "date": "2026-10-16",
+      "expect": "brindle-web-tension",
+      "kind": "positive",
+      "family": "tension-stretch-registration"
+    },
+    {
+      "file": "notes/swiss-results-import.md",
+      "project": "Marl",
+      "date": "2026-10-20",
+      "expect": "tansy-comma-decimal",
+      "kind": "positive",
+      "family": "locale-decimal-parse"
+    },
+    {
+      "file": "notes/handheld-finger-signin.md",
+      "project": "Quillon",
+      "date": "2026-10-22",
+      "expect": "tansy-keystore",
+      "kind": "positive",
+      "family": "biometric-key-invalidation"
+    },
+    {
+      "file": "notes/kit-count-gap.md",
+      "project": "Marl",
+      "date": "2026-10-27",
+      "expect": "quillon-damaged-stock",
+      "kind": "positive_no_outcome",
+      "family": "unscanned-disposal"
+    },
+    {
+      "file": "notes/bench-edge-drying.md",
+      "project": "Brindle",
+      "date": "2026-10-29",
+      "expect": "sedge-tray-edge",
+      "kind": "positive_no_outcome",
+      "family": "edge-exposure-uneven"
+    },
+    {
+      "file": "notes/monday-weak-spray.md",
+      "project": "Sedge",
+      "date": "2026-11-02",
+      "expect": "brindle-pigment-settling",
+      "kind": "positive_no_outcome",
+      "family": "solids-settling-idle"
+    },
+    {
+      "file": "notes/fabric-roll-tags.md",
+      "project": "Brindle",
+      "date": "2026-11-03",
+      "expect": "marl-label-peel",
+      "kind": "hard_negative",
+      "family": "label-scan-jargon"
+    },
+    {
+      "file": "notes/odd-tray-slot.md",
+      "project": "Sedge",
+      "date": "2026-11-05",
+      "expect": "marl-probe-carryover",
+      "kind": "hard_negative",
+      "family": "carryover-jargon"
+    },
+    {
+      "file": "notes/forklift-charge-bay.md",
+      "project": "Brindle",
+      "date": "2026-11-06",
+      "expect": "quillon-wave-congestion",
+      "kind": "hard_negative",
+      "family": "aisle-jam-jargon"
+    },
+    {
+      "file": "notes/analyzer-water-slime.md",
+      "project": "Marl",
+      "date": "2026-11-09",
+      "expect": "sedge-emitter-scale",
+      "kind": "hard_negative",
+      "family": "clogged-orifice-jargon"
+    },
+    {
+      "file": "notes/label-roll-offset.md",
+      "project": "Quillon",
+      "date": "2026-11-10",
+      "expect": "brindle-web-tension",
+      "kind": "hard_negative",
+      "family": "misregistration-jargon"
+    },
+    {
+      "file": "notes/tablet-fingerprint-mud.md",
+      "project": "Sedge",
+      "date": "2026-11-12",
+      "expect": "tansy-keystore",
+      "kind": "hard_negative",
+      "family": "biometric-login-jargon"
+    },
+    {
+      "file": "notes/storage-mildew-spots.md",
+      "project": "Brindle",
+      "date": "2026-11-16",
+      "expect": "sedge-leaf-wetness",
+      "kind": "hard_negative",
+      "family": "condensation-mildew-jargon"
+    },
+    {
+      "file": "notes/sporadic-result-highs.md",
+      "project": "Sedge",
+      "date": "2026-11-17",
+      "expect": null,
+      "kind": "uncertain",
+      "family": "ambiguous-spikes"
+    },
+    {
+      "file": "notes/some-tags-fail.md",
+      "project": "Quillon",
+      "date": "2026-11-18",
+      "expect": null,
+      "kind": "uncertain",
+      "family": "ambiguous-scan-failures"
+    },
+    {
+      "file": "notes/night-shift-rota.md",
+      "project": "Tansy",
+      "date": "2026-11-19",
+      "expect": null,
+      "kind": "unrelated",
+      "family": "none"
+    },
+    {
+      "file": "notes/canteen-menu.md",
+      "project": "Marl",
+      "date": "2026-11-23",
+      "expect": null,
+      "kind": "unrelated",
+      "family": "none"
+    },
+    {
+      "file": "notes/aliquot-reuse.md",
+      "project": "Sedge",
+      "date": "2026-11-24",
+      "expect": "marl-thaw-cycles",
+      "kind": "supersession",
+      "family": "superseded-version"
+    }
+  ]
+}

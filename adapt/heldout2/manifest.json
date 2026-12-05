@@ -1,0 +1,141 @@
+{
+  "dataset": "Larkmoor Cooperative (fictional) - frozen held-out v2 library for ECHO proactive discovery",
+  "note": "All people, projects, figures and events are invented. Synthetic, CC0. Never used for tuning.",
+  "documents": [
+    {
+      "file": "library/marl-label-peel-lesson-2026-02.md",
+      "doc_key": "marl-label-peel",
+      "title": "Marl lesson: specimen barcodes stopped scanning after freezer storage",
+      "project": "Marl",
+      "kind": "lesson",
+      "occurred_at": "2026-02-12",
+      "author": "Yusra Tamm"
+    },
+    {
+      "file": "library/marl-probe-carryover-report-2026-04.md",
+      "doc_key": "marl-probe-carryover",
+      "title": "Marl report: a normal sample read high right after a very concentrated one",
+      "project": "Marl",
+      "kind": "report",
+      "occurred_at": "2026-04-09",
+      "author": "Yusra Tamm"
+    },
+    {
+      "file": "library/marl-thaw-cycles-v1-2026-03.md",
+      "doc_key": "marl-thaw-cycles",
+      "title": "Marl decision: how often frozen reagent aliquots may be re-thawed",
+      "project": "Marl",
+      "kind": "decision",
+      "occurred_at": "2026-03-05",
+      "author": "Tobias Wenn"
+    },
+    {
+      "file": "library/marl-thaw-cycles-v2-2026-08.md",
+      "version_of": "marl-thaw-cycles",
+      "title": "Marl decision: how often frozen reagent aliquots may be re-thawed",
+      "project": "Marl",
+      "kind": "decision",
+      "occurred_at": "2026-08-27",
+      "author": "Tobias Wenn"
+    },
+    {
+      "file": "library/quillon-wave-congestion-retro-2026-02.md",
+      "doc_key": "quillon-wave-congestion",
+      "title": "Quillon retrospective: pick aisles jammed at the top of every hour",
+      "project": "Quillon",
+      "kind": "lesson",
+      "occurred_at": "2026-02-24",
+      "author": "Imre Dalgaard"
+    },
+    {
+      "file": "library/quillon-damaged-stock-meeting-2026-05.md",
+      "doc_key": "quillon-damaged-stock",
+      "title": "Quillon meeting: system stock does not match the shelves",
+      "project": "Quillon",
+      "kind": "meeting",
+      "occurred_at": "2026-05-14",
+      "author": "Imre Dalgaard"
+    },
+    {
+      "file": "library/quillon-reslot-decision-2026-07.md",
+      "doc_key": "quillon-reslot",
+      "title": "Quillon decision: re-slot fast sellers into the golden zone",
+      "project": "Quillon",
+      "kind": "decision",
+      "occurred_at": "2026-07-16",
+      "author": "Liese Park"
+    },
+    {
+      "file": "library/sedge-emitter-scale-lesson-2026-03.md",
+      "doc_key": "sedge-emitter-scale",
+      "title": "Sedge lesson: drip emitters clogged with white crust",
+      "project": "Sedge",
+      "kind": "lesson",
+      "occurred_at": "2026-03-19",
+      "author": "Ottilie Brand"
+    },
+    {
+      "file": "library/sedge-leaf-wetness-meeting-2026-06.md",
+      "doc_key": "sedge-leaf-wetness",
+      "title": "Sedge meeting: grey mould on cucumber leaves",
+      "project": "Sedge",
+      "kind": "meeting",
+      "occurred_at": "2026-06-11",
+      "author": "Ottilie Brand"
+    },
+    {
+      "file": "library/sedge-tray-edge-meeting-2026-08.md",
+      "doc_key": "sedge-tray-edge",
+      "title": "Sedge meeting: outer seedling trays dry out faster than the middle",
+      "project": "Sedge",
+      "kind": "meeting",
+      "occurred_at": "2026-08-05",
+      "author": "Cas Hollenbeck"
+    },
+    {
+      "file": "library/brindle-web-tension-lesson-2026-04.md",
+      "doc_key": "brindle-web-tension",
+      "title": "Brindle lesson: second colour printed out of position on cotton",
+      "project": "Brindle",
+      "kind": "lesson",
+      "occurred_at": "2026-04-22",
+      "author": "Wilfred Aronsen"
+    },
+    {
+      "file": "library/brindle-pigment-settling-meeting-2026-07.md",
+      "doc_key": "brindle-pigment-settling",
+      "title": "Brindle meeting: first metres of every run look pale",
+      "project": "Brindle",
+      "kind": "meeting",
+      "occurred_at": "2026-07-02",
+      "author": "Wilfred Aronsen"
+    },
+    {
+      "file": "library/brindle-static-lint-lesson-2026-09.md",
+      "doc_key": "brindle-static-lint",
+      "title": "Brindle lesson: tiny unprinted specks on polyester",
+      "project": "Brindle",
+      "kind": "lesson",
+      "occurred_at": "2026-09-10",
+      "author": "Pia Marchetti"
+    },
+    {
+      "file": "library/tansy-comma-decimal-lesson-2026-05.md",
+      "doc_key": "tansy-comma-decimal",
+      "title": "Tansy lesson: amounts typed with a comma were read ten or a hundred times too large",
+      "project": "Tansy",
+      "kind": "lesson",
+      "occurred_at": "2026-05-27",
+      "author": "Nadia Rojas"
+    },
+    {
+      "file": "library/tansy-keystore-incident-2026-08.md",
+      "doc_key": "tansy-keystore",
+      "title": "Tansy incident: fingerprint login failed for users who added a finger",
+      "project": "Tansy",
+      "kind": "report",
+      "occurred_at": "2026-08-13",
+      "author": "Nadia Rojas"
+    }
+  ]
+}
