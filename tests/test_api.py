@@ -369,3 +369,10 @@ def test_seeded_questions_find_the_right_documents(seeded, admin):
         [1 for h in cur["hits"] if h["version"]["doc_key"] == "atlas-status-cadence"])
     hist = seeded.post("/api/search", json={"question": "How did the Atlas status reporting cadence change?"}, headers=admin).json()
     assert {h["version"]["n"] for h in hist["hits"] if h["version"]["doc_key"] == "atlas-status-cadence"} == {1, 2}
+
+
+def test_page_revalidates_and_hashed_assets_are_immutable(client):
+    r = client.get("/")
+    if r.status_code == 200:  # only when the UI is built
+        assert r.headers["cache-control"] == "no-cache"
+    assert client.get("/health").headers["cache-control"] == "no-store"

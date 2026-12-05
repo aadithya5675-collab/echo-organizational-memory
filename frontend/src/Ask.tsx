@@ -146,7 +146,11 @@ export function AnswerView({
   )
 }
 
-const STARTERS = ['Why did Horizon limit retries?', 'What happened before that?']
+const STARTERS = [
+  'What did Horizon try during the April incident, and what did they decide about retries?',
+  'How often does Atlas send written status reports now, and what was it originally?',
+  'Who approved the Atlas analyst laptops?',
+]
 
 interface Turn {
   label: string

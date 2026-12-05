@@ -37,6 +37,7 @@ GRAPH_TOP = 3
 MEMORY_RECALL = os.environ.get("ECHO_DISCOVERY_MEMORY", "0") == "1"  # off by default: held-out added false cards (adapt/results/03)
 MEM_TOP = int(os.environ.get("ECHO_DISCOVERY_MEMORY_TOP", "2"))
 COS_MEM = float(os.environ.get("ECHO_DISCOVERY_COSINE_MEMORY", "0.40"))
+CARD_TOKENS = 1600  # a full card from a 27B model can exceed 700 tokens; truncation must never skip the judge
 MAX_CARDS, PER_PROJECT, MAX_NEW_CHUNKS = 3, 1, 12  # one card per older project; its other matching records join that card
 
 CARD_SCHEMA = {
@@ -143,7 +144,7 @@ def candidates(store: Store, vid: str, kg=None) -> tuple[list[dict], dict]:
             per.setdefault(r["version_id"], []).append(j)
         graph_rank: dict[str, int] = {}
         graph_entities: list[dict] = []
-        if kg is not None and getattr(kg, "enabled", False):
+        if GRAPH_RESCUE and kg is not None and getattr(kg, "enabled", False):  # off by default (run4): no wait
             g = kg.query(store, "\n\n".join(c["text"] for c in new_chunks), hist, k=8)
             for c in g.get("chunks", []):
                 graph_rank.setdefault(c["version_id"], c["rank"])
@@ -273,11 +274,11 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None
         if echo_ai.enabled():
             prompt = "\n\n".join(echo_ai.source_block(k, h) for k, h in pack.items())
             try:
-                obj, meta = call(system, prompt, CARD_SCHEMA, 700)
+                obj, meta = call(system, prompt, CARD_SCHEMA, CARD_TOKENS)
                 card, probs = validate_card(obj, pack)
                 if card is None:
                     obj, meta2 = call(system, prompt + "\n\nYour previous reply was rejected: " + "; ".join(probs)[:500]
-                                      + ". Cite only labels shown above.", CARD_SCHEMA, 700)
+                                      + ". Cite only labels shown above.", CARD_SCHEMA, CARD_TOKENS)
                     card, probs = validate_card(obj, pack)
                     meta = {**meta2, "ms": meta["ms"] + meta2["ms"]}
                 if card is None:

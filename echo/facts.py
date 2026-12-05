@@ -139,13 +139,14 @@ class FactMemory:
         if not self.enabled:
             out["reason"] = self._reason
             return out
-        try:
-            allf = self._run(self._a_all(), 20)
-            out["facts"] = len(allf)
-            out["invalidated"] = sum(1 for f in allf if f["invalid_at"] or f["expired_at"])
+        try:  # short wait: while an episode is being extracted the loop is busy; show the last known counts
+            allf = self._run(self._a_all(), 2)
+            self._counts = (len(allf), sum(1 for f in allf if f["invalid_at"] or f["expired_at"]))
         except Exception as e:
-            self._fail(e)
-            out["last_error"] = self.last_error
+            if type(e).__name__ != "TimeoutError":
+                self._fail(e)
+                out["last_error"] = self.last_error
+        out["facts"], out["invalidated"] = getattr(self, "_counts", (0, 0))
         return out
 
     def add_version(self, store, vid: str) -> str:

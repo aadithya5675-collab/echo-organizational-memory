@@ -147,7 +147,7 @@ class KnowledgeGraph:
         except Exception as e:  # noqa: BLE001
             self.last_error = _err(e)
 
-    def query(self, store, text: str, versions: dict, k: int = 8) -> dict:
+    def query(self, store, text: str, versions: dict, k: int = 8, timeout: float | None = None) -> dict:
         out = {"chunks": [], "entities": [], "relations": [], "ms": 0.0}
         if not self.enabled or not versions:
             return out
@@ -158,7 +158,7 @@ class KnowledgeGraph:
             async def go():
                 rag = await self._get_rag()
                 return await rag.aquery_data(text, param=QueryParam(mode="hybrid", top_k=10, chunk_top_k=k, enable_rerank=False))
-            data = (self._run(go(), QUERY_TIMEOUT) or {}).get("data") or {}
+            data = (self._run(go(), timeout or QUERY_TIMEOUT) or {}).get("data") or {}
             owner = self._owner()
             ok = lambda lr: lr in owner and owner[lr][1] in versions  # noqa: E731
             seen = set()

@@ -278,16 +278,19 @@ function ReviewsSection({ admin }: { admin: boolean }) {
 
 const KPI_UNSET = 'not reported'
 
-/** Held-out precision from the held-out results table, if it reports one: best value and how many conditions were compared. */
+/** Held-out precision: the best row, NAMED (condition id + mode), so a baseline win is never read as the policy's. */
 function heldoutPrecision(results: Learning['results']): string | null {
-  const vals = results
+  const rows = results
     .filter((r) => /held-?out/i.test(String(r.title ?? '')))
     .flatMap((r) => (Array.isArray(r.table) ? r.table : []))
     .flatMap((row) => {
       const k = Object.keys(row).find((x) => /precision/i.test(x))
-      return k !== undefined && typeof row[k] === 'number' ? [row[k] as number] : []
+      return k !== undefined && typeof row[k] === 'number' ? [{ p: row[k] as number, row }] : []
     })
-  return vals.length ? `best ${Math.max(...vals)} of ${vals.length} conditions` : null
+  if (!rows.length) return null
+  const best = rows.reduce((a, b) => (b.p > a.p ? b : a))
+  const cond = String(best.row.condition ?? '').split(':')[0] || '?'
+  return `best ${best.p} = condition ${cond}${best.row.mode ? `, ${String(best.row.mode)}` : ''} (of ${rows.length})`
 }
 
 function Kpi({ label, value, hint }: { label: string; value: string; hint?: string }) {

@@ -105,7 +105,7 @@ def _adaption(system: str, user: str, schema: dict, max_tokens: int) -> tuple[di
     return json_obj(msg["content"]), meta
 
 
-def chat(system: str, user: str, schema: dict, max_tokens: int = 900) -> tuple[dict, dict]:
+def chat(system: str, user: str, schema: dict, max_tokens: int = 1400) -> tuple[dict, dict]:
     """One structured call through the configured provider. Returns (object, meta{provider, model, ms, tokens}).
     Raises AIError with a short category (never the key, the URL or document text). Every caller (answers,
     discovery cards, version comparison, memory compiler) goes through here, so provider switches are global."""

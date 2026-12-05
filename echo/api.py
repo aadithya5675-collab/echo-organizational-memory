@@ -258,7 +258,12 @@ async def observe(request: Request, call_next):
     resp.headers.update({"X-Request-ID": rid, "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY",
                          "Referrer-Policy": "no-referrer", "Content-Security-Policy":
                          "default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'"})
-    if request.scope["path"] not in ("/", "/index.html") and not request.scope["path"].startswith("/assets/"):
+    path = request.scope["path"]
+    if path in ("/", "/index.html"):
+        resp.headers["Cache-Control"] = "no-cache"  # always revalidate, so a deploy never serves a page whose assets are gone
+    elif path.startswith("/assets/"):
+        resp.headers["Cache-Control"] = "public, max-age=31536000, immutable"  # file names carry a content hash
+    else:
         resp.headers["Cache-Control"] = "no-store"
     # metadata only: never request bodies, questions or document text
     ops.log_request(rid, request.method, request.scope["path"], resp.status_code, time.perf_counter() - t0,
@@ -483,7 +488,8 @@ def ask(body: Ask):
     history = [t.model_dump() for t in body.history]
     versions, scope = _scope(body)
     q = echo_ai.retrieval_query(body.question, history)
-    kg = graph().query(store(), q, versions) if graph().enabled else None  # context shown with the answer
+    # context shown with the answer; never let a busy graph (still indexing) delay the answer itself
+    kg = graph().query(store(), q, versions, timeout=None if body.use_graph else 1.5) if graph().enabled else None
     res = search(store(), q, versions, graph=[c["chunk_id"] for c in kg["chunks"]] if kg and body.use_graph else None)
     t1 = time.perf_counter()
     out = echo_ai.answer(body.question, history, res["hits"], scope=scope)
@@ -616,7 +622,13 @@ def fact_list(q: str | None = None, project: str | None = None):
     if not facts().enabled:
         return {"enabled": False, "reason": facts().status().get("reason"), "facts": []}
     items = facts().search(store(), q, 15) if q and q.strip() else facts().facts(store(), project)
-    return {"enabled": True, "facts": items}
+    seen, unique = set(), []  # the extractor sometimes states the same fact twice for one source
+    for f in items:
+        key = (f.get("fact"), f.get("valid_at"), f.get("invalid_at"), tuple(f.get("source_versions") or []))
+        if key not in seen:
+            seen.add(key)
+            unique.append(f)
+    return {"enabled": True, "facts": unique}
 
 
 @app.get("/facts/changes")
