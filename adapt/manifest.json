@@ -1,0 +1,50 @@
+{
+  "task": "discovery relevance judgment",
+  "events": [
+    {
+      "at": "2026-12-05T11:14:27+00:00",
+      "event": "uploaded",
+      "dataset_id": "a066b618-3773-43b9-a5ad-e92dccd49335",
+      "rows": 44,
+      "ingested_rows": 44
+    },
+    {
+      "at": "2026-12-05T11:14:30+00:00",
+      "event": "estimated",
+      "expand_similar_rows": 0,
+      "estimated_credits": 1.0
+    },
+    {
+      "at": "2026-12-05T11:14:34+00:00",
+      "event": "estimated",
+      "expand_similar_rows": 100,
+      "estimated_credits": 2.0
+    },
+    {
+      "at": "2026-12-05T11:15:22+00:00",
+      "event": "run_started",
+      "run_id": "dataset-d33f6ced-280a-49de-b8f3-a135f1ddb327-1796469323589",
+      "quote_credits": 2.0,
+      "approved_credits": 2.0
+    }
+  ],
+  "dataset_id": "a066b618-3773-43b9-a5ad-e92dccd49335",
+  "seed_rows": 44,
+  "seed_sha256": "8246f00cb8880431e24b3bfe5940d5d52d2a9b2d2103caf4fa48eab2e206f3ce",
+  "ingested_rows": 44,
+  "quotes": [
+    {
+      "at": "2026-12-05T11:14:30+00:00",
+      "expand_similar_rows": 0,
+      "estimated_credits": 1.0
+    },
+    {
+      "at": "2026-12-05T11:14:34+00:00",
+      "expand_similar_rows": 100,
+      "estimated_credits": 2.0
+    }
+  ],
+  "run_id": "dataset-d33f6ced-280a-49de-b8f3-a135f1ddb327-1796469323589",
+  "run_expand_similar_rows": 100,
+  "run_quote_credits": 2.0
+}

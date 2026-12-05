@@ -59,6 +59,11 @@ def store() -> Store:
     return STATE["store"]
 
 
+def active_policy() -> dict | None:
+    from . import policy
+    return policy.load(policy.active_id(DATA) or "")
+
+
 def graph():
     """LightRAG knowledge graph (optional local AI layer; off in the cloud or when not installed)."""
     if "graph" not in STATE:
@@ -103,7 +108,7 @@ def _process(vid: str, discover: bool):
             from . import memory  # compiled before discovery, so the new record's memory can recall older ones
             memory.compile_version(st, vid)
         if discover:
-            echo_discovery.scan(st, vid, kg=graph())
+            echo_discovery.scan(st, vid, kg=graph(), policy=active_policy())
         _SLOW.submit(_layers, vid)
     except Exception:
         ops.log.error(json.dumps({"echo_index_error": vid, "error": traceback.format_exc()[-800:]}))

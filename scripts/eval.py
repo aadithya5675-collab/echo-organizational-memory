@@ -251,7 +251,7 @@ def main():
     # preflight: a run where the models silently fail would look like (terrible) results; refuse it instead
     if use_llm:
         try:
-            ai.chat("Reply with JSON.", "Say ok.", {"type": "object", "properties": {"ok": {"type": "string"}}}, 20)
+            ai.chat("Reply with JSON.", "Say ok.", {"type": "object", "properties": {"ok": {"type": "string"}}}, 600)
         except ai.AIError as e:
             sys.exit(f"Generative model unreachable ({e}); start Ollama or pass --no-llm.")
     if retrieval.EMBED.model:

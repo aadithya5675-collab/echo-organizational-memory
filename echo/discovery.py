@@ -235,10 +235,12 @@ def validate_card(obj: dict, pack: dict) -> tuple[dict | None, list[str]]:
     return (None if probs else card), probs
 
 
-def scan(store: Store, vid: str, call=echo_ai.chat, kg=None) -> dict:
+def scan(store: Store, vid: str, call=echo_ai.chat, kg=None, policy: dict | None = None) -> dict:
     """Run discovery for one newly indexed version and persist cards. Returns a short summary."""
     store.set_status(vid, discovery_status="running")
     ranked, facts = candidates(store, vid, kg)
+    from .policy import examples_block
+    system = CARD_SYSTEM + examples_block(policy)  # worked examples of the procedure, never evidence
     made, rejected, per_project = 0, 0, Counter()
     for best in ranked:
         if made >= MAX_CARDS:
@@ -265,15 +267,16 @@ def scan(store: Store, vid: str, call=echo_ai.chat, kg=None) -> dict:
                    "graph_rank": best.get("graph_rank"), "graph_rescued": best.get("graph_rescued", False),
                    "memory_rank": best.get("memory_rank"), "memory_recalled": best.get("memory_recalled", False),
                    "graph_entities": [e.get("name") for e in best.get("graph_entities", [])],
-                   "mode": facts.get("mode"), "threshold": {"cosine": COS_T, "lexical": LEX_T, "cosine_with_graph": COS_GRAPH}}
+                   "mode": facts.get("mode"), "threshold": {"cosine": COS_T, "lexical": LEX_T, "cosine_with_graph": COS_GRAPH},
+                   "policy": {"id": policy["id"], "examples_sha256": policy["examples_sha256"]} if policy else None}
         insight, mode, status = None, "retrieval-only (AI off)", "shown"
         if echo_ai.enabled():
             prompt = "\n\n".join(echo_ai.source_block(k, h) for k, h in pack.items())
             try:
-                obj, meta = call(CARD_SYSTEM, prompt, CARD_SCHEMA, 700)
+                obj, meta = call(system, prompt, CARD_SCHEMA, 700)
                 card, probs = validate_card(obj, pack)
                 if card is None:
-                    obj, meta2 = call(CARD_SYSTEM, prompt + "\n\nYour previous reply was rejected: " + "; ".join(probs)[:500]
+                    obj, meta2 = call(system, prompt + "\n\nYour previous reply was rejected: " + "; ".join(probs)[:500]
                                       + ". Cite only labels shown above.", CARD_SCHEMA, 700)
                     card, probs = validate_card(obj, pack)
                     meta = {**meta2, "ms": meta["ms"] + meta2["ms"]}
