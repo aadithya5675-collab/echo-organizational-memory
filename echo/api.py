@@ -560,7 +560,7 @@ def learning():
     for f in sorted((root / "results").glob("*.json")) if (root / "results").exists() else []:
         results.append(json.loads(f.read_text(encoding="utf-8")))
     return {"active_policy": policy.active_id(DATA), "policies": policy.available(), "manifest": man,
-            "results": results, "generation": echo_ai.info()}
+            "results": results, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)}}
 
 
 class PolicyChoice(BaseModel):

@@ -4,6 +4,7 @@ import Ask from './Ask.tsx'
 import Facts from './Facts.tsx'
 import Graph from './Graph.tsx'
 import Home from './Home.tsx'
+import LearningLab from './LearningLab.tsx'
 import Library from './Library.tsx'
 import Login, { Mark } from './Login.tsx'
 import { SourceDrawer, type Excerpt } from './SourceDrawer.tsx'
@@ -17,13 +18,14 @@ const PAGES = [
   ['timeline', 'Memory timeline'],
   ['graph', 'Knowledge graph'],
   ['facts', 'Fact memory'],
+  ['learning', 'Learning Lab'],
 ] as const
 type Page = (typeof PAGES)[number][0]
 
 function StatusPill({ status, admin, onChanged }: { status: Status | undefined; admin: boolean; onChanged: () => void }) {
   const [note, setNote] = useState('')
   if (!status) return null
-  const ai = status.generation.model ? `AI: ${status.generation.model}` : 'AI off — search only'
+  const ai = status.generation.model ? `AI: ${status.generation.provider} · ${status.generation.model}` : 'AI off — search only'
   const retry = async () => {
     try {
       const r = await api.retryEmbeddings()
@@ -109,6 +111,7 @@ function Shell({ session, onLogout }: { session: Session; onLogout: () => void }
         {page === 'library' && <Library status={status} admin={admin} onOpen={setExcerpt} onChanged={reload} />}
         {page === 'graph' && <Graph status={status} onOpen={setExcerpt} />}
         {page === 'facts' && <Facts status={status} onOpen={setExcerpt} />}
+        {page === 'learning' && <LearningLab admin={admin} />}
         {page === 'timeline' && <Timeline status={status} onOpen={setExcerpt} />}
       </main>
       {excerpt && <SourceDrawer excerpt={excerpt} onClose={() => setExcerpt(null)} />}

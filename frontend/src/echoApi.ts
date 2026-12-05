@@ -85,7 +85,7 @@ export interface Status {
   discoveries: number
   project_names: string[]
   version: string
-  generation: { provider: string; model: string | null }
+  generation: { provider: string; model: string | null; reason?: string; usage?: Usage }
   embedding: { model: string | null; last_call_ok: boolean | null; error: string | null }
   retrieval_mode: string
   pending: { embeddings: number; discovery: number }
@@ -93,6 +93,89 @@ export interface Status {
   limits: { file_mb: number; files_per_upload: number }
   graph?: { enabled: boolean; model?: string; reason?: string; indexed_versions: number; nodes: number; edges: number; last_error: string | null }
   facts?: { enabled: boolean; model?: string; reason?: string; episodes: number; facts: number; invalidated: number; last_error: string | null }
+}
+
+export interface Usage {
+  calls: number
+  failed: number
+  prompt_tokens: number
+  completion_tokens: number
+}
+
+export interface MemoryEntry {
+  kind: 'atomic' | 'narrative'
+  subject?: string
+  attribute?: string
+  value?: string
+  unit?: string
+  problem?: string
+  cause?: string
+  attempt?: string
+  outcome_status?: string
+  decision?: string
+  rationale?: string
+  excerpt: string
+  chunk_id: string
+  loc: string
+}
+export interface Memory {
+  status: 'done' | 'partial' | 'failed' | 'not compiled'
+  policy?: string
+  entries: MemoryEntry[]
+  terms?: string[]
+  dropped?: number
+  provider?: string | null
+  model?: string | null
+  error?: string | null
+  updated_at?: string
+}
+
+export interface Policy {
+  id: string
+  created_at: string
+  source: { file: string; rows: number; sha256: string; dataset_id: string; run_id: string }
+  examples: number
+  examples_sha256: string
+}
+export interface Manifest {
+  task?: string
+  dataset_id?: string
+  seed_rows?: number
+  seed_sha256?: string
+  ingested_rows?: number
+  quotes?: { at: string; expand_similar_rows: number; estimated_credits: number }[]
+  run_id?: string
+  run_quote_credits?: number
+  adapted_rows?: number
+  adapted_sha256?: string
+  platform_quality?: { status: string; score_before?: number; score_after?: number; improvement_percent?: number }
+  custom_eval?: Record<string, unknown>
+  events?: ({ at: string; event: string } & Record<string, unknown>)[]
+}
+export interface LearningResult {
+  title?: string
+  notes?: string
+  table?: Record<string, unknown>[]
+  [k: string]: unknown
+}
+export interface Learning {
+  active_policy: string | null
+  policies: Policy[]
+  manifest: Manifest
+  results: LearningResult[]
+  generation: { provider: string; model: string | null; reason?: string; usage?: Usage }
+}
+export interface Review {
+  id: string
+  discovery_id: string
+  verdict: 'correct' | 'incorrect'
+  corrected_relation: string | null
+  reason: string
+  reviewer: string
+  created_at: string
+  approved_by: string | null
+  approved_at: string | null
+  card: Discovery
 }
 
 export interface GraphNode {
@@ -219,6 +302,9 @@ export interface Discovery {
     shared_terms: string[]
     matched: { new_sentence: string; old_sentence: string; similarity: number }[]
     mode: string | null
+    memory_rank?: number | null
+    memory_recalled?: boolean
+    policy?: { id: string; examples_sha256: string } | null
   }
   sources: DiscoverySource[]
   insight: Insight | null
@@ -233,6 +319,7 @@ export interface Discovery {
 export interface VersionDetail extends VersionInfo {
   chunk_list: Chunk[]
   discoveries: Discovery[]
+  memory: Memory
 }
 
 export interface IngestResult extends VersionInfo {
@@ -354,5 +441,12 @@ export const api = {
   facts: (q?: string, project?: string) =>
     req<{ enabled: boolean; reason?: string | null; facts: Fact[] }>(`/facts${qs({ q, project })}`),
   factChanges: () => req<{ enabled: boolean; reason?: string | null; changes: FactChange[] }>('/facts/changes'),
+  learning: () => req<Learning>('/learning'),
+  setPolicy: (id: string | null) => req<{ active_policy: string | null }>('/learning/policy', { method: 'POST', json: { id } }),
+  review: (did: string, verdict: 'correct' | 'incorrect', corrected_relation: string | undefined, reason: string) =>
+    req<{ id: string }>(`/discoveries/${did}/review`, { method: 'POST', json: { verdict, corrected_relation: corrected_relation || undefined, reason } }),
+  reviews: () => req<Review[]>('/reviews'),
+  approveReview: (id: string) => req<{ ok: boolean }>(`/reviews/${id}/approve`, { method: 'POST', json: {} }),
+  exportReviews: () => req<{ rows: Record<string, unknown>[]; note: string }>('/reviews/export'),
   timeline: (project?: string) => req<TimelineEntry[]>(`/timeline${qs({ project })}`),
 }

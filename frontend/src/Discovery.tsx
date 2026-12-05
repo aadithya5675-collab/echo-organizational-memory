@@ -8,7 +8,7 @@ import {
   type VersionDetail,
 } from './echoApi.ts'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Chip, Spinner, btn, muted, panel, useLoad } from './ui.tsx'
+import { Alert, Chip, Spinner, btn, btnPrimary, input, muted, panel, useLoad } from './ui.tsx'
 
 type Open = (e: Excerpt) => void
 
@@ -63,6 +63,63 @@ function Section({ title, children }: { title: string; children: React.ReactNode
     <div>
       <h4 className="text-xs font-semibold tracking-wide text-slate-500 uppercase dark:text-slate-400">{title}</h4>
       <div className="mt-1 text-sm leading-relaxed">{children}</div>
+    </div>
+  )
+}
+
+function ReviewControl({ id }: { id: string }) {
+  const [open, setOpen] = useState<'correct' | 'incorrect' | null>(null)
+  const [rel, setRel] = useState('')
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [err, setErr] = useState('')
+  const [queued, setQueued] = useState(false)
+  const submit = async () => {
+    if (!open) return
+    setBusy(true)
+    setErr('')
+    try {
+      await api.review(id, open, rel || undefined, reason.trim())
+      setQueued(true)
+    } catch (e) {
+      setErr(errorMessage(e))
+    } finally {
+      setBusy(false)
+    }
+  }
+  if (queued) return <p className="text-xs font-semibold text-emerald-800 dark:text-emerald-300" role="status">Queued for review</p>
+  return (
+    <div className="w-full space-y-2" role="group" aria-label="Review this card">
+      <div className="flex items-center gap-2">
+        <span className="font-medium">Review:</span>
+        {(['correct', 'incorrect'] as const).map((v) => (
+          <button key={v} type="button" className={btn} aria-pressed={open === v} onClick={() => setOpen(v)}>
+            {v === 'correct' ? 'Correct' : 'Incorrect'}
+          </button>
+        ))}
+      </div>
+      {open && (
+        <div className="flex flex-wrap items-end gap-2">
+          <label className="block">
+            <span className="mb-1 block font-medium">Corrected relation (optional)</span>
+            <select className={input} value={rel} onChange={(e) => setRel(e.target.value)}>
+              <option value="">Keep as is</option>
+              <option value="not_related">Not related</option>
+              <option value="same_kind_of_problem">Same kind of problem</option>
+              <option value="same_decision_or_proposal">Same decision or proposal</option>
+              <option value="same_risk">Same risk</option>
+            </select>
+          </label>
+          <label className="block min-w-48 flex-1">
+            <span className="mb-1 block font-medium">Reason (optional)</span>
+            <input className={input} value={reason} maxLength={500} onChange={(e) => setReason(e.target.value)} />
+          </label>
+          <button type="button" className={btnPrimary} disabled={busy} onClick={submit}>
+            Submit review
+          </button>
+        </div>
+      )}
+      {err && <p className="text-sm text-red-700 dark:text-red-300">{err}</p>}
     </div>
   )
 }
@@ -236,6 +293,12 @@ export function DiscoveryCard({
           <p className={`mt-2 text-xs ${muted}`}>also ranked #{card.signals.graph_rank} by the knowledge graph</p>
         )
       )}
+      {(card.signals.memory_recalled || card.signals.policy) && (
+        <div className="mt-2 flex flex-wrap gap-2 text-xs">
+          {card.signals.memory_recalled && <Chip className="!bg-violet-100 !text-violet-900">Recalled via compiled memory</Chip>}
+          {card.signals.policy && <Chip>Judge policy: {card.signals.policy.id}</Chip>}
+        </div>
+      )}
       {ins && <Explained ins={ins} c={card} onOpen={onOpen} />}
       <Evidence c={card} onOpen={onOpen} />
       <div className={`mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-slate-200 pt-3 text-xs dark:border-slate-800 ${muted}`}>
@@ -262,6 +325,11 @@ export function DiscoveryCard({
         )}
       </div>
       {err && <p className="mt-2 text-sm text-red-700 dark:text-red-300">{err}</p>}
+      {admin && !suppressed && (
+        <div className={`mt-3 text-xs ${muted}`}>
+          <ReviewControl id={card.id} />
+        </div>
+      )}
     </article>
   )
 }

@@ -4,6 +4,7 @@ import {
   errorMessage,
   type AskResponse,
   type DocRow,
+  type MemoryEntry,
   type Status,
   type VersionDetail,
 } from './echoApi.ts'
@@ -12,7 +13,7 @@ import { Changes } from './Changes.tsx'
 import { DiscoveryCard, ScanProgress } from './Discovery.tsx'
 import { PasteForm, UploadForm } from './Ingest.tsx'
 import type { Excerpt } from './SourceDrawer.tsx'
-import { Alert, Chip, Field, Modal, Spinner, btn, btnDanger, btnPrimary, input, muted, panel, useLoad } from './ui.tsx'
+import { Alert, Chip, Field, Modal, Spinner, btn, btnDanger, btnPrimary, input, linkBtn, muted, panel, useLoad } from './ui.tsx'
 
 interface Props {
   status: Status | undefined
@@ -64,6 +65,109 @@ function DeleteDialog({ id, title, onClose, onDeleted }: { id: string; title: st
   )
 }
 
+const MEM_TONE: Record<string, string> = {
+  done: '!bg-emerald-100 !text-emerald-900',
+  partial: '!bg-amber-100 !text-amber-900',
+  failed: '!bg-red-100 !text-red-900',
+}
+
+function CompiledMemory({ m, onOpen }: { m: VersionDetail['memory']; onOpen: (e: Excerpt) => void }) {
+  const [err, setErr] = useState('')
+  const open = async (cid: string) => {
+    setErr('')
+    try {
+      const c = await api.chunk(cid)
+      onOpen({
+        title: c.version.title,
+        project: c.version.project,
+        date: c.version.occurred_at,
+        loc: c.loc,
+        text: c.text,
+        status: c.version.status,
+        version: c.version.n,
+        flagged: !!c.flagged,
+      })
+    } catch (e) {
+      setErr(errorMessage(e))
+    }
+  }
+  const atomic = m.entries.filter((e) => e.kind === 'atomic')
+  const narr = m.entries.filter((e) => e.kind === 'narrative')
+  const Evidence = ({ e }: { e: MemoryEntry }) => (
+    <>
+      <q className="italic">{e.excerpt}</q>{' '}
+      <button type="button" className={`${linkBtn} text-xs`} aria-label={`Open source passage ${e.loc}`} onClick={() => open(e.chunk_id)}>
+        {e.loc}
+      </button>
+    </>
+  )
+  return (
+    <section aria-label="Compiled memory" className="space-y-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <h3 className="text-base font-semibold">Compiled memory</h3>
+        <Chip className={MEM_TONE[m.status] ?? ''}>{m.status}</Chip>
+        {m.provider && <Chip>{m.provider}{m.model ? ` · ${m.model}` : ''}</Chip>}
+        {m.policy && <Chip>policy: {m.policy}</Chip>}
+      </div>
+      <p className={`text-xs ${muted}`}>AI-compiled index — the cited excerpt is the evidence, not this summary.</p>
+      {m.status === 'failed' && <Alert tone="warn">Raw evidence only (compile failed: {m.error ?? 'unknown error'})</Alert>}
+      {m.status === 'not compiled' && <p className={`text-sm ${muted}`}>This version has not been compiled yet.</p>}
+      {err && <Alert tone="error">{err}</Alert>}
+      {atomic.length > 0 && (
+        <div className="overflow-x-auto rounded-lg border border-slate-200 dark:border-slate-800">
+          <table className="w-full min-w-[32rem] text-left text-sm">
+            <caption className="sr-only">Atomic facts</caption>
+            <thead className="bg-slate-100 text-xs uppercase dark:bg-slate-800">
+              <tr>
+                {['Subject', 'Attribute', 'Value', 'Evidence'].map((h) => (
+                  <th key={h} scope="col" className="px-3 py-2 font-semibold">
+                    {h}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {atomic.map((e, i) => (
+                <tr key={i} className="border-t border-slate-200 align-top dark:border-slate-800">
+                  <td className="px-3 py-2">{e.subject}</td>
+                  <td className="px-3 py-2">{e.attribute}</td>
+                  <td className="px-3 py-2">{[e.value, e.unit].filter(Boolean).join(' ')}</td>
+                  <td className="px-3 py-2 text-xs">
+                    <Evidence e={e} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      )}
+      {narr.map((e, i) => (
+        <article key={i} className="space-y-1 rounded-md border border-slate-200 p-3 text-sm dark:border-slate-800">
+          {([['Problem', e.problem], ['Cause', e.cause], ['Attempt', e.attempt], ['Decision', e.decision], ['Rationale', e.rationale]] as const).map(
+            ([k, v]) => v && (
+              <p key={k}>
+                <span className={`text-xs font-semibold uppercase ${muted}`}>{k}</span> {v}
+              </p>
+            ),
+          )}
+          {e.outcome_status && <Chip>{e.outcome_status}</Chip>}
+          <p className={`border-t border-slate-200 pt-1 text-xs dark:border-slate-800 ${muted}`}>
+            <Evidence e={e} />
+          </p>
+        </article>
+      ))}
+      {m.terms && m.terms.length > 0 && (
+        <div className="flex flex-wrap gap-1.5" aria-label="Retrieval terms">
+          {m.terms.map((t) => (
+            <Chip key={t}>{t}</Chip>
+          ))}
+        </div>
+      )}
+      {!!m.dropped && <p className={`text-xs ${muted}`}>dropped {m.dropped} unsupported items</p>}
+    </section>
+  )
+}
+
 function VersionView({ vid, admin, onOpen }: { vid: string; admin: boolean; onOpen: (e: Excerpt) => void }) {
   const { data: v, error } = useLoad<VersionDetail>(() => api.version(vid), [vid])
   const [scan, setScan] = useState(false)
@@ -93,6 +197,7 @@ function VersionView({ vid, admin, onOpen }: { vid: string; admin: boolean; onOp
           </li>
         ))}
       </ul>
+      <CompiledMemory m={v.memory} onOpen={onOpen} />
       <section aria-label="Discoveries for this version" className="space-y-3">
         <div className="flex items-center justify-between gap-2">
           <h3 className="text-base font-semibold">Rediscovered knowledge from this version</h3>
