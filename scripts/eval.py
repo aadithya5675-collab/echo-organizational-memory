@@ -89,7 +89,8 @@ def run_questions(st, qs, use_llm: bool) -> list[dict]:
         rec["extractive"] = check_facts(extractive, q)
         if use_llm:
             t = time.perf_counter()
-            a = ai.answer(q["q"], hist, hits)
+            scope = f"as of {q['as_of']}" if q.get("as_of") else ("current and superseded versions" if ai.wants_history(q["q"]) else "current versions")
+            a = ai.answer(q["q"], hist, hits, scope=scope)
             rec["latency_s"] = round(time.perf_counter() - t, 2)
             pack = {s["id"]: s for s in a["sources"]}
             cited = [i for c in a["claims"] for i in c["evidence_ids"]]
@@ -156,7 +157,7 @@ def summarize(qrecs, drecs, meta) -> str:
          f"- Corpus: {meta['corpus']} (synthetic). Questions: {len(qrecs)}; discovery notes: {len(drecs)}.",
          "- Automatic checks only (string matching for key facts, citation IDs and quotes); claim-level faithfulness "
          "needs the human review recorded separately. Small sample: treat every number as indicative.", ""]
-    for split in ("dev", "held_out", "all"):
+    for split in ("dev", "held_out", "held_out_2", "all"):
         rs = [r for r in qrecs if split == "all" or r["split"] == split]
         if not rs:
             continue
@@ -183,7 +184,7 @@ def summarize(qrecs, drecs, meta) -> str:
                   f"| must_not violations (injection) | {sum(len(r['generation']['must_not_hits']) for r in rs)} |",
                   f"| Median / p95 answer latency (s) | {statistics.median(r['latency_s'] for r in rs):.1f} / "
                   f"{sorted(r['latency_s'] for r in rs)[max(0, int(0.95 * len(rs)) - 1)]:.1f} |", ""]
-    for split in ("dev", "held_out", "demo"):
+    for split in ("dev", "held_out", "held_out_2", "demo"):
         ds = [d for d in drecs if d["split"] == split]
         if not ds:
             continue
@@ -204,7 +205,7 @@ def summarize(qrecs, drecs, meta) -> str:
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--split", default="all", choices=["all", "dev", "held_out"])
+    ap.add_argument("--split", default="all", choices=["all", "dev", "held_out", "held_out_2"])
     ap.add_argument("--no-llm", action="store_true")
     ap.add_argument("--skip-discovery", action="store_true")
     ap.add_argument("--out", default=None)

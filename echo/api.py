@@ -418,7 +418,7 @@ def ask(body: Ask):
     q = echo_ai.retrieval_query(body.question, history)
     res = search(store(), q, versions)
     t1 = time.perf_counter()
-    out = echo_ai.answer(body.question, history, res["hits"])
+    out = echo_ai.answer(body.question, history, res["hits"], scope=scope)
     return {**out, "retrieval": {"mode": res["mode"], "query": q, "scope": scope, "ms": res["ms"]},
             "ms": {"retrieval": round((t1 - t0) * 1000), "total": round((time.perf_counter() - t0) * 1000)}}
 

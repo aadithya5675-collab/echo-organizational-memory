@@ -111,7 +111,7 @@ def api_env(tmp_path, monkeypatch, llm):
     monkeypatch.setattr(api, "SAMPLES", SAMPLES)
     api.STATE.clear()
     real_answer, real_scan = echo_ai.answer, discovery.scan
-    monkeypatch.setattr(echo_ai, "answer", lambda q, h, hits: real_answer(q, h, hits, call=llm))
+    monkeypatch.setattr(echo_ai, "answer", lambda q, h, hits, **kw: real_answer(q, h, hits, call=llm, **kw))
     monkeypatch.setattr(discovery, "scan", lambda st, vid: real_scan(st, vid, call=llm))
     auth.Users(api.DATA).add("admin", "admin-password-1", "admin")
     auth.Users(api.DATA).add("viewer", "viewer-password-1", "viewer")

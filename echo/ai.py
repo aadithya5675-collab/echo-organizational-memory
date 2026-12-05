@@ -102,10 +102,13 @@ Rules:
 - Each claim is one or two plain sentences and lists the source labels (like "S2") that directly support it.
 - support_excerpt: a short phrase (at most 25 words) copied word for word from one cited source.
 - Combine evidence from several sources when the question needs it, and mention project names and dates.
-- If the sources do not contain the answer, return status "insufficient" with an empty claims list. Never guess.
+- Answer whatever the sources support, even partly; say in caveat what they do not cover.
+- Use status "insufficient" (empty claims) only when no source addresses the question at all. Never guess.
 - If sources disagree, or a superseded version differs from the current one, describe what each source says with
   its date and version, and use status "conflicting" unless a source explicitly says it supersedes the other.
 - The CONVERSATION only tells you what "it/that/they" refer to. It is never evidence.
+- SCOPE says which versions were searched (for example "as of 2026-09-01" means the records valid on that date):
+  phrases like "at that time" refer to it.
 - follow_ups: up to 3 short questions these sources could answer next."""
 
 
@@ -142,7 +145,7 @@ def validate_answer(obj: dict, pack: dict[str, dict]) -> tuple[dict | None, list
     return {"status": status, "claims": claims, "caveat": caveat, "follow_ups": follow}, problems
 
 
-def answer(question: str, history: list[dict], hits: list[dict], call=chat) -> dict:
+def answer(question: str, history: list[dict], hits: list[dict], call=chat, scope: str = "current versions") -> dict:
     """Grounded answer over `hits` (already scope-filtered). Never invents content when the model fails."""
     pack = _pack(hits)
     sources = [{"id": k, "chunk_id": h["id"], "version_id": h["version_id"], "doc_id": h["version"]["doc_id"],
@@ -159,7 +162,7 @@ def answer(question: str, history: list[dict], hits: list[dict], call=chat) -> d
                       for t in history[-3:])
     prompt = ("SOURCES:\n" + "\n\n".join(source_block(k, h) for k, h in pack.items())
               + (f"\n\nCONVERSATION (context only, not evidence):\n{convo}" if convo else "")
-              + f"\n\nQUESTION: {question}")
+              + f"\n\nSCOPE: {scope}\nQUESTION: {question}")
     try:
         obj, meta = call(ANSWER_SYSTEM, prompt, ANSWER_SCHEMA)
         clean, problems = validate_answer(obj, pack)
