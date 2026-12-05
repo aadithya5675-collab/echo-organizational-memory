@@ -50,6 +50,10 @@ function PolicySection({ data, admin, onChanged }: { data: Learning; admin: bool
           source: {data.override_source === 'env' ? 'ECHO_POLICY environment override' : data.override_source === 'file' ? 'admin choice' : 'none'}
         </span>
       </p>
+      <p className="text-sm">
+        Precision verifier (checks each candidate before a card is written):{' '}
+        <Chip>{data.verifier?.enabled ? `on${data.verifier.set ? ` · examples ${data.verifier.set}` : ' · no examples'}` : 'off'}</Chip>
+      </p>
       {data.override_source === 'env' && data.effective_policy !== data.active_policy && (
         <Banner tone="warn">The ECHO_POLICY environment variable overrides the choice made here.</Banner>
       )}

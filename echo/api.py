@@ -26,7 +26,7 @@ from fastapi import FastAPI, File, Form, HTTPException, Request, UploadFile
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
-from . import ai as echo_ai, discovery as echo_discovery, ops
+from . import ai as echo_ai, discovery as echo_discovery, ops, verifier
 from .auth import AuthError, Users
 from .ingest import KINDS, MAX_BYTES, IngestError, extract
 from .retrieval import EMBED, index_version, search
@@ -627,7 +627,8 @@ def learning():
     return {"active_policy": rec["id"] if rec else None, "experiment": bool(rec and rec.get("experiment")),
             "active_record": rec, "effective_policy": policy.active_id(DATA),
             "override_source": policy.override_source(DATA), "policies": policy.available(), "manifest": man,
-            "results": results, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)}}
+            "results": results, "generation": {**echo_ai.info(), "usage": dict(echo_ai.USAGE)},
+            "verifier": {"enabled": verifier.ENABLED, "set": verifier.SET_ID or None}}
 
 
 class PolicyChoice(BaseModel):

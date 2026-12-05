@@ -19,6 +19,7 @@ COPY samples/live/ ./samples/live/
 COPY adapt/policies/ ./adapt/policies/
 COPY adapt/results/ ./adapt/results/
 COPY adapt/manifest.json ./adapt/manifest.json
+COPY adapt/verifier/sets/ ./adapt/verifier/sets/
 COPY --from=ui /ui/dist ./ui
 RUN useradd --create-home --uid 10001 echo && mkdir -p /data && chown echo /data
 USER echo

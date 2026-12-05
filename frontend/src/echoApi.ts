@@ -168,6 +168,7 @@ export interface Learning {
   experiment: boolean
   active_record: { id: string; experiment?: boolean; activated_by?: string; at?: string } | null
   effective_policy: string | null
+  verifier?: { enabled: boolean; set: string | null }
   override_source: 'env' | 'file' | 'none'
   policies: Policy[]
   manifest: Manifest
