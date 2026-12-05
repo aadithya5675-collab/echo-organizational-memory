@@ -16,7 +16,7 @@ number as indicative, not as general accuracy.
 |---|---|---|---|
 | run1 | `7f07570` (+ uncommitted test-only files) | — (pre-registered baseline) | dev, held_out |
 | run2 | `cb52a78` | Model told the search scope; answer partial evidence instead of abstaining; discovery judge accepts plausibly helpful same-kind problems (motivated by run1 held_out failures) | held_out_2 only (held_out is now post-hoc) |
-| run3 | `2d44b38` | Sources labelled by validity (as-of / current / earlier superseded record), found on **dev** question d09 | held_out_2 is still unseen by tuning, but its run2 failures were inspected (one, k03, is an email chunking issue left unfixed) |
+| run3 | `266ad3d` | Sources labelled by validity (as-of / current / earlier superseded record), found on **dev** question d09 | held_out_2 is still unseen by tuning, but its run2 failures were inspected (one, k03, is an email chunking issue left unfixed) |
 
 ## 1. Retrieval (top 5 documents; Recall@5 and MRR over answerable questions)
 | Mode | run3 all (n=27 answerable) Recall@5 | MRR | median latency |

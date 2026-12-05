@@ -121,7 +121,7 @@ an ANN index (pgvector / sqlite-vec) past ~20k chunks; per-workspace access cont
 ### Smoke-test evidence (2026-12-05, 13:31–13:40 IST)
 | Check | Result |
 |---|---|
-| First deploy of commit `deb2836` | Live 2026-12-05 13:31 IST (Render events) |
+| First deploy (commit `c8604e8`; it was `deb2836` before the history rewrite that removed one file) | Live 2026-12-05 13:31 IST (Render events) |
 | `GET /health` (warm) | 200 in 0.55–0.66 s; `{"status":"ok","service":"echo","version":"deb2836ee6b6","index":"ready","documents":15}` — the synthetic library was seeded at start |
 | `GET /api/status` without a token | 401 |
 | `GET /` | 200, the Echo UI |
