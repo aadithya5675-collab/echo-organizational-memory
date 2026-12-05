@@ -32,3 +32,6 @@ Status: **PASS** = implemented and checked with the evidence named; **PARTIAL** 
 | 5.3 | Justify technology | `docs/ARCHITECTURE.md`, `docs/AI.md` | — | PASS | |
 | 6 | Prototype, cloud, architecture, AI explanation, reproducible demo, source | This repository; `docs/DEMO.md`; `samples/` | — | PASS (cloud: see 5.2) | |
 | 7 | Disclose existing components; privacy; team can explain | README "Credits" section; synthetic data only | — | PASS | Owner to confirm reuse rules with organizers |
+| Sponsor | Adaption hosted inference used for all generation | `echo/ai.py` provider `adaption`, cloud `qwen3.8-27b` | `tests/test_adaption_provider.py`; live cloud status pill | PASS | Provider outage → labelled search-only |
+| Sponsor | Adaption Adaptive Data changes product behaviour | Seed → adapt (+Expand) → vetted → `adapted_v1` judge policy, switchable in Learning Lab | `docs/ADAPT.md`, `adapt/manifest.json`, `adapt/results/03-heldout.json` | PARTIAL | Adapted policy beat the seed policy but not the no-example baseline, so it is not the default |
+
