@@ -280,9 +280,9 @@ const KPI_UNSET = 'not reported'
 
 /** Held-out precision: the best row, NAMED (condition id + mode), so a baseline win is never read as the policy's. */
 function heldoutPrecision(results: Learning['results']): string | null {
-  const rows = results
-    .filter((r) => /held-?out/i.test(String(r.title ?? '')))
-    .flatMap((r) => (Array.isArray(r.table) ? r.table : []))
+  // results arrive sorted by file name, so the last held-out entry is the newest run; earlier runs are superseded
+  const latest = results.filter((r) => /held-?out/i.test(String(r.title ?? ''))).at(-1)
+  const rows = (latest && Array.isArray(latest.table) ? latest.table : [])
     .flatMap((row) => {
       const k = Object.keys(row).find((x) => /precision/i.test(x))
       return k !== undefined && typeof row[k] === 'number' ? [{ p: row[k] as number, row }] : []

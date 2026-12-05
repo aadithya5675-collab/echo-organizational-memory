@@ -49,9 +49,10 @@ ECHO runs its reasoning on **Adaption hosted inference** (`qwen3.8-27b`, chosen 
 decision narratives, each tied to a verified excerpt), and uses **Adaption Adaptive Data** to adapt the curated examples
 that teach its discovery judge. A Learning Lab shows the run (dataset, run id, quotes, vetted rows, Adaption's quality
 scores), the policies with provenance, the measured comparison, and a reviewer-correction queue whose approved items
-feed the next adaptation. Measured on a frozen held-out set, the Adaption-adapted examples cut false recommendations
-by 3 versus the original examples (12→9, 11→8), but examples of either kind still produced more false cards than none,
-so ECHO keeps the safer baseline active and says so. Details: [docs/ADAPT.md](docs/ADAPT.md).
+feed the next adaptation. Measured on a frozen held-out set (re-run once after a
+truncation bug was fixed), the Adaption-adapted examples performed about the same as the original ones (false cards
+11→10 and 9→9), and examples of either kind produced more false cards than none (4 and 2), so ECHO keeps the safer
+baseline active and says so. Details: [docs/ADAPT.md](docs/ADAPT.md).
 
 ## 4. Architecture
 ```

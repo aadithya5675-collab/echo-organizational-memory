@@ -1,0 +1,103 @@
+{
+ "title": "Held-out comparison, re-run after the truncation fix (adapt/heldout: 25 notes, 16 positives, 9 negatives; qwen3.8-27b on Adaption)",
+ "notes": "Same frozen set, policies and settings as run 1; only change: truncated judge replies (schema decoding looping on whitespace) are now retried in json_object mode, so no card fell back to retrieval-only. Adaptation effect (D vs C): false cards 11->10 (semantic) and 9->9 (lexical) - no clear effect. Worked examples of either policy raise false cards versus none (A: 4 and 2), so the default stays A: no active policy, memory recall off. Lexical mode used the candidate scorer before bdaf3d5.",
+ "git": "8507e73356a8",
+ "table": [
+  {
+   "mode": "semantic",
+   "condition": "A: previous ECHO (no examples, no memory recall)",
+   "found": "14/16",
+   "false_cards": 4,
+   "false_on_negatives": "3 on 9 notes",
+   "precision": 0.778,
+   "recall": 0.875,
+   "median_s": 5.42,
+   "prompt_tokens": 30867,
+   "completion_tokens": 18884
+  },
+  {
+   "mode": "semantic",
+   "condition": "B: seed examples baseline_v0",
+   "found": "14/16",
+   "false_cards": 10,
+   "false_on_negatives": "7 on 9 notes",
+   "precision": 0.583,
+   "recall": 0.875,
+   "median_s": 5.25,
+   "prompt_tokens": 119863,
+   "completion_tokens": 11329
+  },
+  {
+   "mode": "semantic",
+   "condition": "C: memory recall + baseline_v0",
+   "found": "15/16",
+   "false_cards": 11,
+   "false_on_negatives": "7 on 9 notes",
+   "precision": 0.577,
+   "recall": 0.938,
+   "median_s": 10.86,
+   "prompt_tokens": 152059,
+   "completion_tokens": 26343
+  },
+  {
+   "mode": "semantic",
+   "condition": "D: memory recall + Adaption-adapted adapted_v1",
+   "found": "15/16",
+   "false_cards": 10,
+   "false_on_negatives": "6 on 9 notes",
+   "precision": 0.6,
+   "recall": 0.938,
+   "median_s": 12.43,
+   "prompt_tokens": 169321,
+   "completion_tokens": 27998
+  },
+  {
+   "mode": "lexical",
+   "condition": "A: previous ECHO (no examples, no memory recall)",
+   "found": "16/16",
+   "false_cards": 2,
+   "false_on_negatives": "2 on 9 notes",
+   "precision": 0.889,
+   "recall": 1.0,
+   "median_s": 6.13,
+   "prompt_tokens": 25003,
+   "completion_tokens": 18943
+  },
+  {
+   "mode": "lexical",
+   "condition": "B: seed examples baseline_v0",
+   "found": "16/16",
+   "false_cards": 5,
+   "false_on_negatives": "4 on 9 notes",
+   "precision": 0.762,
+   "recall": 1.0,
+   "median_s": 6.02,
+   "prompt_tokens": 92691,
+   "completion_tokens": 9611
+  },
+  {
+   "mode": "lexical",
+   "condition": "C: memory recall + baseline_v0",
+   "found": "16/16",
+   "false_cards": 9,
+   "false_on_negatives": "7 on 9 notes",
+   "precision": 0.64,
+   "recall": 1.0,
+   "median_s": 12.81,
+   "prompt_tokens": 208904,
+   "completion_tokens": 26129
+  },
+  {
+   "mode": "lexical",
+   "condition": "D: memory recall + Adaption-adapted adapted_v1",
+   "found": "16/16",
+   "false_cards": 9,
+   "false_on_negatives": "7 on 9 notes",
+   "precision": 0.64,
+   "recall": 1.0,
+   "median_s": 15.0,
+   "prompt_tokens": 226216,
+   "completion_tokens": 29351
+  }
+ ]
+}

@@ -48,26 +48,30 @@ seed task rows (synthetic) ──► Adaption Adaptive Data (+ Expand) ──►
 ## Measured results
 - Dev check of compiled-memory recall (5 notes): keyword-only (cloud) mode found 2/3 → **3/3** with 0 false cards;
   semantic mode unchanged at 3/3 (`adapt/results/02-dev-memory-recall.json`).
-- Held-out comparison, run **once** (`adapt/heldout`, 25 notes — 16 that should match, 9 that should not — frozen
-  in `080c459` before any policy existed; same model, evidence, candidates and budget in every condition):
+- Held-out comparison (`adapt/heldout`, 25 notes — 16 that should match, 9 that should not — frozen in `080c459`
+  before any policy existed; same model, evidence, candidates and budget in every condition). **Run 1 was invalid**:
+  some judge replies were cut off (schema-constrained decoding looped on whitespace) and those cards fell back to
+  retrieval-only, which hit condition A hardest. The bug was fixed in `8507e73` and the same frozen set re-run once
+  with nothing else changed (`adapt/results/04-heldout-rerun.json`; run 1 kept as `03-heldout.json`, marked superseded):
 
 | Condition | Semantic: found / false cards / precision | Keyword-only (cloud): found / false cards / precision | Prompt tokens (semantic) |
 |---|---|---|---|
-| A previous ECHO (no examples, no memory recall) | 14/16 / **5** / **0.74** | 16/16 / **2** / **0.89** | 18.6k |
+| A previous ECHO (no examples, no memory recall) | 14/16 / **4** / **0.78** | 16/16 / **2** / **0.89** | 30.9k |
 | B seed examples `baseline_v0` | 14/16 / 10 / 0.58 | 16/16 / 5 / 0.76 | 119.9k |
-| C memory recall + `baseline_v0` | 15/16 / 12 / 0.56 | 16/16 / 11 / 0.59 | 161.0k |
-| D memory recall + **Adaption-adapted** `adapted_v1` | 15/16 / 9 / 0.63 | 16/16 / 8 / 0.67 | 174.0k |
+| C memory recall + `baseline_v0` | 15/16 / 11 / 0.58 | 16/16 / 9 / 0.64 | 152.1k |
+| D memory recall + **Adaption-adapted** `adapted_v1` | 15/16 / 10 / 0.60 | 16/16 / 9 / 0.64 | 169.3k |
 
 **Reading it honestly.**
-- *The adaptation helped where it was isolated*: D vs C changes only the examples (same contexts, Adaption's
-  adapted outputs) and cut false cards by 3 in both modes (12→9, 11→8) with no loss of recall.
+- *The adaptation shows no clear effect*: D vs C changes only the examples and moved false cards 11→10 (semantic)
+  and 9→9 (keyword-only). Run 1's apparent 3-card improvement (12→9, 11→8) did not survive the bug fix.
 - *Worked examples as such hurt*: either policy makes the judge accept more hard negatives (same jargon, different
-  cause) than no examples at all, and multiplies prompt tokens ~6×. Memory recall found one more record in semantic
-  mode (and both supersession cases there) but also more false candidates. The dev check (5 notes) had shown no
-  false cards — too small to see this.
+  cause) than no examples at all, and multiplies prompt tokens 4–8×. Memory recall found one more record in semantic
+  mode (and both supersession cases there) but also more false candidates.
 - *Decision*: the promotion gate (no increase in false recommendations) is not met, so the default stays **A**: no
   active policy and memory recall off (`ECHO_DISCOVERY_MEMORY=0`). The memory compiler still runs and is shown on every
-  document; `adapted_v1` stays available in the Learning Lab (admin, reversible) as the better of the two policies.
+  document; both policies stay available in the Learning Lab (admin, reversible) for inspection.
+- Keyword-only numbers used the candidate scorer from before `bdaf3d5` (the newer model-off lexical fallback is
+  measured separately in `docs/RESULTS.md`). The model-selection dev run also had one truncated card.
 - *Next cycle (not run)*: more hard negatives in the seed, a judge rubric that weights cause over vocabulary, and the
   reviewer-correction queue feeding a second adaptation — measured on a fresh held-out set.
 

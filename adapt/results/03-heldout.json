@@ -1,6 +1,6 @@
 {
- "title": "Held-out comparison, run once (adapt/heldout: 25 notes, 16 positives, 9 negatives; qwen3.8-27b on Adaption)",
- "notes": "Frozen set (080c459) never used for tuning or Adaption jobs; policies and memory settings fixed before the run. Adaptation effect (D vs C, all else equal): false cards 12->9 (semantic) and 11->8 (lexical), recall unchanged. But worked examples of either policy raise false cards versus no examples (A), so the default stays A: no active policy, memory recall off. Library memory compile (one-time): ~8.2k prompt / ~15.6k completion tokens per mode.",
+ "title": "Held-out comparison, run 1, superseded by 04 (adapt/heldout: 25 notes, 16 positives, 9 negatives; qwen3.8-27b on Adaption)",
+ "notes": "SUPERSEDED: some judge replies in this run were truncated and fell back to retrieval-only (bug fixed in 8507e73); see 04-heldout-rerun.json. Frozen set (080c459) never used for tuning or Adaption jobs; policies and memory settings fixed before the run. Adaptation effect (D vs C, all else equal): false cards 12->9 (semantic) and 11->8 (lexical), recall unchanged. But worked examples of either policy raise false cards versus no examples (A), so the default stays A: no active policy, memory recall off. Library memory compile (one-time): ~8.2k prompt / ~15.6k completion tokens per mode.",
  "git": "5c2085aaeae2",
  "table": [
   {
