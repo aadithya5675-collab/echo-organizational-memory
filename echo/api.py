@@ -7,6 +7,7 @@ Auth: login required for everything except /health and the UI files. Viewers may
 read-only /ask and /search; every write is admin-only. CSRF guard: non-GET requests need X-Echo-Client: 1.
 """
 import json
+import mimetypes
 import os
 import secrets
 import subprocess
@@ -50,6 +51,7 @@ def _version() -> str:
 
 
 VERSION = _version()
+mimetypes.add_type("font/woff2", ".woff2")  # not in every OS mime table; fonts are self-hosted
 STATE: dict = {}
 
 
